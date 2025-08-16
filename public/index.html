@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Business Performance Studio by Hypnobox - Automatize templates PSD e acelere sua performance de negócios. Escale produção visual com tecnologia avançada.">
+    <meta name="keywords" content="business performance, automação design, PSD, hipnobox, performance negócios, escalabilidade visual">
+    <title>Business Performance Studio | Hypnobox - Automatize seus designs PSD</title>
+    
+    <!-- Preload critical fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <h3 id="loading-text">Processando...</h3>
+            <p id="loading-subtitle">Isso pode levar alguns segundos</p>
+        </div>
+    </div>
+
+    <!-- Login Modal/Screen -->
+    <div id="login-screen" class="login-screen hidden">
+        <div class="login-container">
+            <button class="login-close-btn" id="login-close-btn" aria-label="Fechar modal">&times;</button>
+            <div class="login-header">
+                <h1 id="login-title">PSD Generator</h1>
+                <p id="login-subtitle">Faça login para continuar</p>
+            </div>
+            
+            <div id="login-form-container" class="login-form-container">
+                <form id="login-form" class="login-form">
+                    <div class="form-group">
+                        <label for="login-email">Email</label>
+                        <input type="email" id="login-email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Senha</label>
+                        <input type="password" id="login-password" name="password" required>
+                    </div>
+                    <button type="submit" class="login-btn" id="login-btn">
+                        <span>Entrar</span>
+                    </button>
+                </form>
+                
+                <div id="register-toggle" class="register-toggle">
+                    <p>Não tem conta? <a href="#" id="show-register">Criar conta</a></p>
+                </div>
+            </div>
+
+            <div id="register-form-container" class="login-form-container hidden">
+                <form id="register-form" class="login-form">
+                    <div class="form-group">
+                        <label for="register-email">Email</label>
+                        <input type="email" id="register-email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="register-username">Username</label>
+                        <input type="text" id="register-username" name="username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="register-password">Senha</label>
+                        <input type="password" id="register-password" name="password" required minlength="6">
+                    </div>
+                    <div class="form-group">
+                        <label for="register-firstName">Nome</label>
+                        <input type="text" id="register-firstName" name="firstName">
+                    </div>
+                    <div class="form-group">
+                        <label for="register-lastName">Sobrenome</label>
+                        <input type="text" id="register-lastName" name="lastName">
+                    </div>
+                    <div class="form-group">
+                        <label for="register-company">Empresa</label>
+                        <input type="text" id="register-company" name="company">
+                    </div>
+                    <button type="submit" class="login-btn" id="register-btn">
+                        <span>Criar Conta</span>
+                    </button>
+                </form>
+                
+                <div class="register-toggle">
+                    <p>Já tem conta? <a href="#" id="show-login">Fazer login</a></p>
+                </div>
+            </div>
+
+            <div id="crm-integration-info" class="crm-integration-info hidden">
+                <div class="info-icon">🔗</div>
+                <h3>Integração CRM</h3>
+                <p>Este módulo está integrado ao seu CRM. A autenticação será feita automaticamente.</p>
+                <div id="crm-status" class="crm-status">
+                    <span class="status-indicator"></span>
+                    <span class="status-text">Verificando conexão...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <img src="logo-hypnobox.png" alt="Hypnobox" class="brand-logo">
+                <div class="brand-info">
+                    <span class="brand-text">Business Performance Studio</span>
+                    <span class="brand-subtitle">by Hypnobox</span>
+                </div>
+            </div>
+            <div class="nav-actions">
+                <div class="nav-menu">
+                    <a href="#" id="reports-btn" class="nav-link">
+                        <i data-feather="bar-chart-2"></i>
+                        <span>Relatórios</span>
+                    </a>
+                    <a href="#" id="logout-btn" class="nav-link">
+                        <i data-feather="log-out"></i>
+                        <span>Logout</span>
+                    </a>
+                </div>
+                <div class="nav-status">
+                    <div class="status-indicator online">
+                        <span class="status-dot"></span>
+                        <span>Sistema Online</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-container">
+        
+
+        <!-- Process Steps -->
+        <section class="process-section" id="process-section">
+            <div class="process-container">
+                <!-- Step Indicator -->
+                <div class="step-indicator">
+                    <div class="step active" data-step="1">
+                        <div class="step-number">1</div>
+                        <span class="step-label">Upload PSD</span>
+                    </div>
+                    <div class="step-divider"></div>
+                    <div class="step" data-step="2">
+                        <div class="step-number">2</div>
+                        <span class="step-label">Configurar</span>
+                    </div>
+                    <div class="step-divider"></div>
+                    <div class="step" data-step="3">
+                        <div class="step-number">3</div>
+                        <span class="step-label">Editar</span>
+                    </div>
+                    <div class="step-divider"></div>
+                    <div class="step" data-step="4">
+                        <div class="step-number">4</div>
+                        <span class="step-label">Gerar</span>
+                    </div>
+                </div>
+
+                <!-- Step 1: Upload -->
+                <div class="step-content active" data-step-content="1">
+                    <div class="step-card">
+                        <div class="step-header">
+                            <i data-feather="upload-cloud" class="step-icon"></i>
+                            <h2>Envie seu arquivo PSD</h2>
+                            <p>Faça o upload do seu template para começar a mágica</p>
+                        </div>
+                        
+                        <div class="upload-zone" id="upload-zone">
+                            <div class="upload-content">
+                                <i data-feather="file-plus" class="upload-icon"></i>
+                                <h3>Arraste seu arquivo PSD aqui</h3>
+                                <p>ou clique para selecionar</p>
+                                <button type="button" class="btn btn-secondary" id="choose-file-btn">
+                                    Escolher Arquivo
+                                </button>
+                                <input type="file" id="psd-upload" name="psd-file" accept=".psd" hidden>
+                            </div>
+                            <div class="upload-info">
+                                <div class="info-item">
+                                    <i data-feather="check-circle" class="info-icon"></i>
+                                    <span>Máx. 50MB</span>
+                                </div>
+                                <div class="info-item">
+                                    <i data-feather="check-circle" class="info-icon"></i>
+                                    <span>Suporte completo PSD</span>
+                                </div>
+                                <div class="info-item">
+                                    <i data-feather="check-circle" class="info-icon"></i>
+                                    <span>Processamento seguro</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="file-preview hidden" id="file-preview">
+                            <div class="file-info">
+                                <i data-feather="file-text" class="file-icon"></i>
+                                <div class="file-details">
+                                    <h4 id="file-name">arquivo.psd</h4>
+                                    <p id="file-size">2.3 MB</p>
+                                </div>
+                                <button type="button" class="btn-icon" id="remove-file">
+                                    <i data-feather="x"></i>
+                                </button>
+                            </div>
+                            <div class="file-actions">
+                                <button type="button" class="btn btn-primary" id="analyze-psd">
+                                    <i data-feather="search"></i>
+                                    Analisar PSD
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Configure -->
+                <div class="step-content" data-step-content="2">
+                    <div class="step-card">
+                        <div class="step-header">
+                            <i data-feather="settings" class="step-icon"></i>
+                            <h2>Configurar Geração</h2>
+                            <p>Defina quantas imagens você quer gerar</p>
+                        </div>
+                        
+                        <div class="config-section">
+                            <div class="quantity-selector">
+                                <label for="image-quantity" class="form-label">
+                                    Quantas imagens você quer gerar?
+                                </label>
+                                <div class="quantity-input">
+                                    <button type="button" class="quantity-btn" data-action="decrease">
+                                        <i data-feather="minus"></i>
+                                    </button>
+                                    <input type="number" id="image-quantity" min="1" max="50" value="1" class="quantity-value">
+                                    <button type="button" class="quantity-btn" data-action="increase">
+                                        <i data-feather="plus"></i>
+                                    </button>
+                                </div>
+                                <div class="quantity-info">
+                                    <span class="info-text">Recomendado: 1-10 imagens para melhor performance</span>
+                                </div>
+                            </div>
+                            
+                            <div class="config-actions">
+                                <button type="button" class="btn btn-primary" id="proceed-to-edit">
+                                    <i data-feather="arrow-right"></i>
+                                    Continuar para Edição
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Edit -->
+                <div class="step-content" data-step-content="3">
+                    <div class="editor-layout">
+                        <!-- Layers Panel -->
+                        <aside class="layers-panel">
+                            <div class="panel-header">
+                                <h3>
+                                    <i data-feather="layers"></i>
+                                    Camadas do PSD
+                                </h3>
+                                <div class="panel-info" id="layers-count">0 camadas</div>
+                            </div>
+                            <div class="layers-container" id="psd-layers">
+                                <div class="empty-state">
+                                    <i data-feather="eye"></i>
+                                    <p>Nenhuma camada encontrada</p>
+                                </div>
+                            </div>
+                        </aside>
+
+                        <!-- Properties Editor -->
+                        <section class="properties-panel">
+                            <div class="panel-header">
+                                <div class="editor-title">
+                                    <h3>
+                                        <i data-feather="edit-3"></i>
+                                        Editor de Propriedades
+                                    </h3>
+                                    <div class="image-selector">
+                                        <span>Editando Imagem</span>
+                                        <div class="image-tabs" id="image-selector-buttons">
+                                            <button class="image-tab active">1</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="properties-content" id="selected-layer-properties">
+                                <div class="empty-state">
+                                    <i data-feather="mouse-pointer"></i>
+                                    <h4>Selecione uma camada</h4>
+                                    <p>Clique em uma camada ao lado para editar suas propriedades</p>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                    
+                    <div class="edit-actions">
+                        <button type="button" class="btn btn-secondary" id="back-to-config">
+                            <i data-feather="arrow-left"></i>
+                            Voltar
+                        </button>
+                        <button type="button" class="btn btn-primary btn-lg" id="generate-button">
+                            <i data-feather="image"></i>
+                            Gerar Imagens
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 4: Results -->
+                <div class="step-content" data-step-content="4">
+                    <div class="results-section">
+                        <div class="results-header">
+                            <h2>
+                                <i data-feather="check-circle" class="success-icon"></i>
+                                Performance alcançada!
+                            </h2>
+                            <p>Seus designs personalizados estão prontos para impulsionar seus resultados</p>
+                        </div>
+                        
+                        <div class="results-actions">
+                            <button type="button" class="btn btn-secondary" id="generate-more">
+                                <i data-feather="refresh-cw"></i>
+                                Gerar Mais
+                            </button>
+                            <button type="button" class="btn btn-primary" id="download-all">
+                                <i data-feather="download"></i>
+                                Baixar Todas
+                            </button>
+                        </div>
+                        
+                        <div class="results-grid" id="results-container">
+                            <!-- Results will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Reports Section -->
+        <section id="reports-section" class="reports-section hidden">
+            <div class="reports-header">
+                <h2>Relatório de Uso</h2>
+                <div class="reports-actions">
+                    <button id="export-excel-btn" class="btn btn-secondary">
+                        <i data-feather="file-text"></i>
+                        Exportar para Excel
+                    </button>
+                    <button id="export-pdf-btn" class="btn btn-secondary">
+                        <i data-feather="file"></i>
+                        Exportar para PDF
+                    </button>
+                </div>
+            </div>
+            <div id="reports-table-container" class="reports-table-container">
+                <!-- Tabela será gerada dinamicamente aqui -->
+            </div>
+            <div id="reports-pagination-container" class="reports-pagination-container">
+                <!-- Controles de paginação serão gerados aqui -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-info">
+                <p>&copy; 2024 Business Performance Studio by Hypnobox. Tecnologia IMG.LY.</p>
+            </div>
+            <div class="footer-links">
+                <a href="https://hypnobox.com.br" class="footer-link">Site Hypnobox</a>
+                <a href="#" class="footer-link">Suporte</a>
+                <a href="#" class="footer-link">Documentação</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="script.js" defer></script>
+</body>
+</html>

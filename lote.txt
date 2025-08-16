@@ -1,0 +1,42 @@
+{
+     "psdPath": "C:\\Users\\rodrigo.noma\\Downloads\\input_simplificado.psd",
+     "outputPathBase": "C:\\imgly_novo\\output_batch_",
+     "items": [
+       {
+         "data": {
+           "_status1": "PRIMEIRO STATUS",
+           "_frase2": "Primeira frase de teste.",
+           "_img": "https://t.ctcdn.com.br/HfaAfdSP0yElfXWQelkeEQvkgyU=/1000x563/smart/i257652.jpeg",      
+           "_apartirde": "R$ 100,00",
+           "_frase3": "Detalhe 1",
+           "_valor01": "123",
+           "_comando": "Comando A",
+           "_frase1": "Frase A"
+         }
+       },
+       {
+         "data": {
+           "_status1": "SEGUNDO STATUS",
+           "_frase2": "Segunda frase de teste.",
+           "_img": "https://ciclovivo.com.br/wp-content/uploads/2018/10/iStock-536613027.jpg",
+           "_apartirde": "R$ 200,00",
+           "_frase3": "Detalhe 2",
+           "_valor01": "456",
+           "_comando": "Comando B",
+           "_frase1": "Frase B"
+         }
+       },
+       {
+         "data": {
+           "_status1": "TERCEIRO STATUS",
+           "_frase2": "Terceira frase de teste.",
+           "_img": "https://ciclovivo.com.br/vida-sustentavel/equilibrio/de-um-respiro-19-imagens-que-trazem-paz/attachment/torrent/",
+           "_apartirde": "R$ 300,00",
+           "_frase3": "Detalhe 3",
+           "_valor01": "789",
+           "_comando": "Comando C",
+           "_frase1": "Frase C"
+         }
+       }
+     ]
+   }

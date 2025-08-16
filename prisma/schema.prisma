@@ -1,0 +1,217 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== USUÁRIOS E AUTENTICAÇÃO =====
+model User {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  username        String   @unique
+  password        String
+  firstName       String?
+  lastName        String?
+  company         String?
+  role            UserRole @default(USER)
+  isActive        Boolean  @default(true)
+  emailVerified   Boolean  @default(false)
+  lastLogin       DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relacionamentos
+  projects        Project[]
+  imageGenerations ImageGeneration[]
+  usageLogs       UsageLog[]
+  auditLogs       AuditLog[]
+  billingRecords  BillingRecord[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  USER
+  GUEST
+}
+
+// ===== PROJETOS =====
+model Project {
+  id          String    @id @default(uuid())
+  name        String
+  description String?   @db.Text
+  userId      String
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relacionamentos
+  user            User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageGenerations ImageGeneration[]
+
+  @@map("projects")
+}
+
+// ===== HISTÓRICO DE GERAÇÕES DE IMAGENS =====
+model ImageGeneration {
+  id              String              @id @default(uuid())
+  userId          String
+  projectId       String?
+  originalFileName String
+  batchSize       Int
+  status          GenerationStatus
+  startedAt       DateTime            @default(now())
+  completedAt     DateTime?
+  errorMessage    String?             @db.Text
+  totalCost       Decimal?            @db.Decimal(10,2)
+  
+  // Metadados técnicos
+  psdFileSize     BigInt
+  cesdk_version   String?
+  processingTime  Int?                // em millisegundos
+  
+  // Configurações usadas
+  settings        String?   @db.Text  // Configurações específicas da geração (JSON como string)
+  
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  // Relacionamentos
+  user            User @relation(fields: [userId], references: [id])
+  project         Project? @relation(fields: [projectId], references: [id])
+  generatedImages GeneratedImage[]
+  usageLogs       UsageLog[]
+
+  @@map("image_generations")
+}
+
+enum GenerationStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// ===== IMAGENS INDIVIDUAIS GERADAS =====
+model GeneratedImage {
+  id                String    @id @default(uuid())
+  generationId      String
+  fileName          String
+  originalPath      String
+  webPath           String
+  fileSize          BigInt
+  index             Int
+  success           Boolean
+  errorMessage      String?   @db.Text
+  processingTime    Int?      // em millisegundos
+  createdAt         DateTime  @default(now())
+
+  // Relacionamentos
+  generation        ImageGeneration @relation(fields: [generationId], references: [id], onDelete: Cascade)
+
+  @@map("generated_images")
+}
+
+// ===== LOGS DE USO DA CE.SDK (BIBLIOTECA PAGA) =====
+model UsageLog {
+  id              String      @id @default(uuid())
+  userId          String
+  generationId    String?
+  operation       String      // extractPSDData, generateSingleImage, etc.
+  cesdk_calls     Int         @default(1)
+  processing_time Int?        // em millisegundos
+  success         Boolean
+  errorType       String?
+  errorMessage    String?     @db.Text
+  cost            Decimal?    @db.Decimal(8,4)  // Custo estimado da operação
+  metadata        String?     @db.Text          // Dados adicionais (JSON como string)
+  timestamp       DateTime    @default(now())
+
+  // Relacionamentos
+  user            User @relation(fields: [userId], references: [id])
+  generation      ImageGeneration? @relation(fields: [generationId], references: [id])
+
+  @@map("usage_logs")
+}
+
+// ===== REGISTROS DE COBRANÇA/BILLING =====
+model BillingRecord {
+  id              String       @id @default(uuid())
+  userId          String
+  period          String       // "2024-01", "2024-02", etc.
+  totalOperations Int
+  totalCost       Decimal      @db.Decimal(10,2)
+  cesdk_usage     String?      @db.Text // Detalhamento do uso da CE.SDK (JSON como string)
+  status          BillingStatus @default(PENDING)
+  generatedAt     DateTime     @default(now())
+  paidAt          DateTime?
+
+  // Relacionamentos
+  user            User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, period])
+  @@map("billing_records")
+}
+
+enum BillingStatus {
+  PENDING
+  GENERATED
+  SENT
+  PAID
+  OVERDUE
+}
+
+// ===== LOGS DE AUDITORIA =====
+model AuditLog {
+  id          String    @id @default(uuid())
+  userId      String?
+  action      String    // LOGIN, LOGOUT, CREATE_PROJECT, GENERATE_IMAGES, etc.
+  resource    String?   // project, image, user, etc.
+  resourceId  String?
+  details     String?   @db.Text // Detalhes específicos da ação (JSON como string)
+  ipAddress   String?
+  userAgent   String?   @db.Text
+  timestamp   DateTime  @default(now())
+
+  // Relacionamentos
+  user        User? @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
+
+// ===== CONFIGURAÇÕES DO SISTEMA =====
+model SystemConfig {
+  id          String    @id @default(uuid())
+  key         String    @unique
+  value       String    @db.Text
+  description String?   @db.Text
+  updatedAt   DateTime  @updatedAt
+
+  @@map("system_config")
+}
+
+// ===== MÉTRICAS E ANALYTICS =====
+model DailyMetrics {
+  id              String   @id @default(uuid())
+  date            DateTime @unique @db.Date
+  totalUsers      Int      @default(0)
+  activeUsers     Int      @default(0)
+  totalGenerations Int     @default(0)
+  successfulGenerations Int @default(0)
+  totalImagesGenerated Int @default(0)
+  totalCesdkCalls Int     @default(0)
+  totalRevenue    Decimal  @db.Decimal(10,2) @default(0)
+  avgProcessingTime Int?   // em millisegundos
+  createdAt       DateTime @default(now())
+
+  @@map("daily_metrics")
+}

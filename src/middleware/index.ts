@@ -11,12 +11,14 @@ import logger from '../utils/logger';
 import { ApiResponse } from '../models';
 import AuthService, { JwtPayload } from '../services/AuthService';
 import HybridAuthService from '../services/HybridAuthService';
+import MultiTenantDatabase from '../database/MultiTenantDatabase';
 
-// Estender interface Request para incluir user
+// Estender interface Request para incluir user e tenant
 declare global {
   namespace Express {
     interface Request {
       user?: JwtPayload;
+      tenantDb?: any; // PrismaClient for the tenant
     }
   }
 }
@@ -156,10 +158,61 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
       return;
     }
 
-    const decoded = await HybridAuthService.verifyToken(token);
+    // Get tenant database connection using empresa from subdomain
+    const empresa = req.empresa; // Extraída pelo middleware de subdomínio
+    
+    if (!empresa) {
+      const response: ApiResponse = {
+        success: false,
+        message: 'Empresa não identificada. Acesse através do subdomínio correto.',
+        timestamp: new Date().toISOString(),
+      };
+      res.status(400).json(response);
+      return;
+    }
+
+    // Verificar se já existe conexão (pode ter sido criada no middleware de subdomínio)
+    if (!req.tenantDb) {
+      try {
+        req.tenantDb = await MultiTenantDatabase.getTenantClient(empresa);
+        
+        logger.debug('Tenant database connected via auth middleware', {
+          empresa,
+          service: 'auth-middleware',
+        });
+      } catch (error) {
+        logger.error('Failed to connect to tenant database', {
+          empresa,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'auth-middleware',
+        });
+
+        const response: ApiResponse = {
+          success: false,
+          message: 'Erro ao conectar com banco de dados da empresa',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(500).json(response);
+        return;
+      }
+    }
+
+    const decoded = await HybridAuthService.verifyToken(token, req.tenantDb);
     req.user = decoded;
+
+    // Adicionar empresa ao user object para compatibilidade
+    req.user = {
+      ...decoded,
+      empresa, // Sobrescreve com a empresa do subdomínio
+    };
+
     next();
   } catch (error) {
+    logger.error('Authentication failed', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      service: 'auth-middleware',
+    });
+
     const response: ApiResponse = {
       success: false,
       message: 'Token inválido',

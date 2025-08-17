@@ -1,6 +1,6 @@
-import database from '../database';
 import logger from '../utils/logger';
 import { v4 as uuidv4 } from 'uuid';
+import { PrismaClient } from '@prisma/client';
 
 export interface UsageLogData {
   userId: string;
@@ -11,7 +11,8 @@ export interface UsageLogData {
   success: boolean;
   errorType?: string;
   errorMessage?: string;
-  cost?: number;
+  fileSize?: number; // For cost calculation
+  quantity?: number; // For cost calculation
   metadata?: any;
 }
 
@@ -38,21 +39,20 @@ export interface GeneratedImageData {
 }
 
 export class UsageTrackingService {
-  private readonly costPerOperation = {
-    'extractPSDData': 0.05,        // $0.05 por extração
-    'generateSingleImage': 0.10,   // $0.10 por imagem
-    'generateImagesBatch': 0.08,   // $0.08 por imagem em batch (desconto)
-  };
+  private prisma: PrismaClient;
+
+  constructor(prisma: PrismaClient) {
+    this.prisma = prisma;
+  }
 
   /**
    * Criar registro de geração de imagens
    */
   async createImageGeneration(data: ImageGenerationData): Promise<string> {
-    const prisma = database.getClient();
     const generationId = uuidv4();
 
     try {
-      await prisma.imageGeneration.create({
+      await this.prisma.imageGeneration.create({
         data: {
           id: generationId,
           userId: data.userId,
@@ -97,7 +97,7 @@ export class UsageTrackingService {
     const prisma = database.getClient();
 
     try {
-      await prisma.imageGeneration.update({
+      await this.prisma.imageGeneration.update({
         where: { id: generationId },
         data: {
           status,
@@ -130,7 +130,7 @@ export class UsageTrackingService {
     const prisma = database.getClient();
 
     try {
-      await prisma.generatedImage.create({
+      await this.prisma.generatedImage.create({
         data: {
           generationId: data.generationId,
           fileName: data.fileName,
@@ -164,13 +164,47 @@ export class UsageTrackingService {
    * Registrar uso da CE.SDK
    */
   async logUsage(data: UsageLogData): Promise<void> {
-    const prisma = database.getClient();
-
     try {
-      // Calcular custo se não fornecido
-      const cost = data.cost || this.calculateCost(data.operation, data.cesdkCalls || 1);
+      // Calculate costs based on operation rules in the tenant database
+      const costRule = await this.prisma.operationCost.findFirst({
+        where: {
+          operationType: data.operation,
+          isActive: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
 
-      await prisma.usageLog.create({
+      let realCost = 0;
+      let customerCost = 0;
+      let profit = 0;
+      let profitMargin = 0;
+      let costRuleId = null;
+
+      if (costRule) {
+        const quantity = data.quantity || data.cesdkCalls || 1;
+        
+        if (costRule.costType === 'PER_IMAGE') {
+          realCost = Number(costRule.realCost) * quantity;
+          customerCost = Number(costRule.customerCost) * quantity;
+        } else {
+          realCost = Number(costRule.realCost);
+          customerCost = Number(costRule.customerCost);
+        }
+
+        // Apply min/max limits
+        if (costRule.minCost && customerCost < Number(costRule.minCost)) {
+          customerCost = Number(costRule.minCost);
+        }
+        if (costRule.maxCost && customerCost > Number(costRule.maxCost)) {
+          customerCost = Number(costRule.maxCost);
+        }
+
+        profit = customerCost - realCost;
+        profitMargin = customerCost > 0 ? (profit / customerCost) * 100 : 0;
+        costRuleId = costRule.id;
+      }
+
+      await this.prisma.usageLog.create({
         data: {
           userId: data.userId,
           generationId: data.generationId,
@@ -180,16 +214,23 @@ export class UsageTrackingService {
           success: data.success,
           errorType: data.errorType,
           errorMessage: data.errorMessage,
-          cost: cost,
+          realCost: realCost,
+          customerCost: customerCost,
+          profit: profit,
+          profitMargin: profitMargin,
+          costRuleId: costRuleId,
           metadata: data.metadata ? JSON.stringify(data.metadata) : null,
         },
       });
 
-      logger.debug('Usage logged', {
+      logger.debug('Usage logged with cost analysis', {
         userId: data.userId,
         operation: data.operation,
         success: data.success,
-        cost,
+        realCost: realCost,
+        customerCost: customerCost,
+        profit: profit,
+        profitMargin: profitMargin,
         service: 'usage-tracking',
       });
     } catch (error) {
@@ -202,13 +243,6 @@ export class UsageTrackingService {
     }
   }
 
-  /**
-   * Calcular custo da operação
-   */
-  private calculateCost(operation: string, quantity: number): number {
-    const baseCost = this.costPerOperation[operation as keyof typeof this.costPerOperation] || 0.01;
-    return baseCost * quantity;
-  }
 
   /**
    * Obter relatório de uso do usuário
@@ -248,7 +282,9 @@ export class UsageTrackingService {
       // Calcular estatísticas
       const totalOperations = usageLogs.length;
       const successfulOperations = usageLogs.filter(log => log.success).length;
-      const totalCost = usageLogs.reduce((sum, log) => sum + (Number(log.cost) || 0), 0);
+      const totalRealCost = usageLogs.reduce((sum, log) => sum + (Number(log.realCost) || 0), 0);
+      const totalCustomerCost = usageLogs.reduce((sum, log) => sum + (Number(log.customerCost) || 0), 0);
+      const totalProfit = usageLogs.reduce((sum, log) => sum + (Number(log.profit) || 0), 0);
       const totalImages = imageGenerations.reduce((sum, gen) => sum + gen.generatedImages.length, 0);
       const successfulImages = imageGenerations.reduce(
         (sum, gen) => sum + gen.generatedImages.filter(img => img.success).length, 
@@ -260,7 +296,10 @@ export class UsageTrackingService {
           totalOperations,
           successfulOperations,
           successRate: totalOperations > 0 ? (successfulOperations / totalOperations) * 100 : 0,
-          totalCost: Math.round(totalCost * 100) / 100, // 2 casas decimais
+          totalRealCost: Math.round(totalRealCost * 10000) / 10000, // 4 casas decimais
+          totalCustomerCost: Math.round(totalCustomerCost * 10000) / 10000,
+          totalProfit: Math.round(totalProfit * 10000) / 10000,
+          profitMargin: totalCustomerCost > 0 ? ((totalProfit / totalCustomerCost) * 100) : 0,
           totalImages,
           successfulImages,
           imageSuccessRate: totalImages > 0 ? (successfulImages / totalImages) * 100 : 0,
@@ -342,7 +381,7 @@ export class UsageTrackingService {
         : 0;
 
       // Salvar/atualizar métricas
-      await prisma.dailyMetrics.upsert({
+      await this.prisma.dailyMetrics.upsert({
         where: { date: startOfDay },
         update: {
           totalUsers,
@@ -419,7 +458,7 @@ export class UsageTrackingService {
       }, {} as Record<string, { count: number; cost: number }>);
 
       // Criar/atualizar registro de billing
-      await prisma.billingRecord.upsert({
+      await this.prisma.billingRecord.upsert({
         where: {
           userId_period: {
             userId,
@@ -460,6 +499,15 @@ export class UsageTrackingService {
       throw error;
     }
   }
+
+  /**
+   * Criar instância com tenant database específico
+   */
+  static withTenantDb(tenantDb: PrismaClient): UsageTrackingService {
+    return new UsageTrackingService(tenantDb);
+  }
 }
 
-export default new UsageTrackingService();
+// Default instance (para backward compatibility)
+import database from '../database';
+export default new UsageTrackingService(database.getClient());

@@ -17,11 +17,89 @@ class PSDGeneratorApp {
             user: null,
             authConfig: null,
             token: null,
+            tenant: null,
+            tenantConfig: null,
             reportsCurrentPage: 1,
+            reportsFilters: {
+                dateFrom: null,
+                dateTo: null,
+                operation: null
+            },
+            reportsMetrics: {},
         };
 
         this.elements = {};
         this.init();
+    }
+
+    /**
+     * Detect tenant from subdomain or use default for development
+     */
+    detectTenant() {
+        const hostname = window.location.hostname;
+        
+        // Development mode
+        if (hostname.includes('localhost') || hostname.includes('127.0.0.1')) {
+            // Check if tenant is stored in localStorage for development
+            const storedTenant = localStorage.getItem('dev_tenant');
+            if (storedTenant) {
+                return storedTenant;
+            }
+            // Default to demo in development
+            return 'demo';
+        }
+        
+        // Production mode - extract from subdomain
+        const parts = hostname.split('.');
+        if (parts.length >= 4) {
+            return parts[0]; // First part is the tenant
+        }
+        
+        // Fallback
+        return 'demo';
+    }
+
+    /**
+     * Get headers with tenant information
+     */
+    getHeaders(includeAuth = false) {
+        const headers = {
+            'Content-Type': 'application/json',
+            'x-tenant': this.state.tenant
+        };
+        
+        if (includeAuth && this.state.token) {
+            headers['Authorization'] = `Bearer ${this.state.token}`;
+        }
+        
+        return headers;
+    }
+
+    /**
+     * Check if user has financial data access (ADMIN only)
+     */
+    canViewFinancialData() {
+        return this.state.user && this.state.user.role === 'ADMIN';
+    }
+
+    /**
+     * Show element
+     */
+    showElement(element) {
+        if (element) {
+            element.style.display = '';
+            element.classList.remove('hidden');
+        }
+    }
+
+    /**
+     * Hide element
+     */
+    hideElement(element) {
+        if (element) {
+            element.style.display = 'none';
+            element.classList.add('hidden');
+        }
     }
 
     /**
@@ -30,6 +108,18 @@ class PSDGeneratorApp {
     async init() {
         this.cacheElements();
         this.bindEvents();
+        
+        // Initialize feather icons
+        if (typeof feather !== 'undefined') {
+            feather.replace();
+        }
+        
+        // Detect tenant first
+        this.state.tenant = this.detectTenant();
+        console.log('Detected tenant:', this.state.tenant);
+        
+        // Load tenant configuration
+        await this.loadTenantConfig();
         
         // Initialize authentication
         await this.initAuthentication();
@@ -83,8 +173,30 @@ class PSDGeneratorApp {
         this.elements.reportsPaginationContainer = document.getElementById('reports-pagination-container');
         this.elements.exportExcelBtn = document.getElementById('export-excel-btn');
         this.elements.exportPdfBtn = document.getElementById('export-pdf-btn');
-
-        // ... (rest of cacheElements code) ...
+        this.elements.refreshReportsBtn = document.getElementById('refresh-reports-btn');
+        this.elements.logoutBtn = document.getElementById('logout-btn');
+        this.elements.reportsBtn = document.getElementById('reports-btn');
+        this.elements.processSection = document.getElementById('process-section');
+        this.elements.backToMainBtn = document.getElementById('back-to-main-btn');
+        
+        // Filters
+        this.elements.dateFrom = document.getElementById('date-from');
+        this.elements.dateTo = document.getElementById('date-to');
+        this.elements.operationFilter = document.getElementById('operation-filter');
+        this.elements.applyFiltersBtn = document.getElementById('apply-filters-btn');
+        this.elements.clearFiltersBtn = document.getElementById('clear-filters-btn');
+        
+        // Dashboard metrics
+        this.elements.totalOperations = document.getElementById('total-operations');
+        this.elements.successRate = document.getElementById('success-rate');
+        this.elements.totalRevenue = document.getElementById('total-revenue');
+        this.elements.totalProfit = document.getElementById('total-profit');
+        this.elements.profitMargin = document.getElementById('profit-margin');
+        this.elements.totalImages = document.getElementById('total-images');
+        this.elements.avgProcessingTime = document.getElementById('avg-processing-time');
+        this.elements.periodText = document.getElementById('period-text');
+        this.elements.lastUpdatedText = document.getElementById('last-updated-text');
+        this.elements.resultsCount = document.getElementById('results-count');
     }
 
     /**
@@ -95,6 +207,16 @@ class PSDGeneratorApp {
         // Menu events
         this.elements.reportsBtn?.addEventListener('click', (e) => this.handleReports(e));
         this.elements.logoutBtn?.addEventListener('click', (e) => this.handleLogout(e));
+        this.elements.backToMainBtn?.addEventListener('click', (e) => this.handleBackToMain(e));
+        this.elements.refreshReportsBtn?.addEventListener('click', (e) => this.handleRefreshReports(e));
+        this.elements.exportExcelBtn?.addEventListener('click', (e) => this.handleExportExcel(e));
+        this.elements.exportPdfBtn?.addEventListener('click', (e) => this.handleExportPDF(e));
+        
+        // Filter events
+        this.elements.applyFiltersBtn?.addEventListener('click', (e) => this.handleApplyFilters(e));
+        this.elements.clearFiltersBtn?.addEventListener('click', (e) => this.handleClearFilters(e));
+        this.elements.dateFrom?.addEventListener('change', () => this.validateDateRange());
+        this.elements.dateTo?.addEventListener('change', () => this.validateDateRange());
 
         // Login/Register events
         this.elements.loginForm?.addEventListener('submit', (e) => this.handleLogin(e));
@@ -134,7 +256,327 @@ class PSDGeneratorApp {
         e.preventDefault();
         this.elements.processSection.classList.add('hidden');
         this.elements.reportsSection.classList.remove('hidden');
-        this.renderReportsTable(this.state.reportsCurrentPage);
+        
+        // Initialize filters with default dates (last 30 days)
+        this.initializeReportsFilters();
+        
+        // Load reports data
+        this.loadReportsData();
+    }
+
+    /**
+     * Handle logout button click
+     */
+    async handleLogout(e) {
+        e.preventDefault();
+        
+        try {
+            // Call logout API
+            await this.makeAuthenticatedRequest('/api/auth/logout', {
+                method: 'POST'
+            });
+        } catch (error) {
+            console.error('Logout API failed:', error);
+            // Continue with local logout even if API fails
+        }
+        
+        // Clear local state
+        this.state.isAuthenticated = false;
+        this.state.user = null;
+        this.state.token = null;
+        localStorage.removeItem('auth_token');
+        
+        // Hide main content and show login
+        this.elements.mainContainer.classList.add('hidden');
+        this.elements.reportsSection.classList.add('hidden');
+        this.elements.processSection.classList.remove('hidden');
+        
+        this.showToast('Logout realizado com sucesso!', 'success');
+        this.showLoginScreen();
+    }
+
+    /**
+     * Handle back to main button click
+     */
+    handleBackToMain(e) {
+        e.preventDefault();
+        this.elements.reportsSection.classList.add('hidden');
+        this.elements.processSection.classList.remove('hidden');
+    }
+
+    /**
+     * Initialize reports filters with default values
+     */
+    initializeReportsFilters() {
+        const today = new Date();
+        const thirtyDaysAgo = new Date(today.getTime() - (30 * 24 * 60 * 60 * 1000));
+        
+        // Set default date range (last 30 days)
+        this.elements.dateFrom.value = thirtyDaysAgo.toISOString().split('T')[0];
+        this.elements.dateTo.value = today.toISOString().split('T')[0];
+        this.elements.operationFilter.value = '';
+        
+        // Update state
+        this.state.reportsFilters = {
+            dateFrom: this.elements.dateFrom.value,
+            dateTo: this.elements.dateTo.value,
+            operation: this.elements.operationFilter.value
+        };
+
+        this.updatePeriodText();
+    }
+
+    /**
+     * Handle refresh reports button click
+     */
+    handleRefreshReports(e) {
+        e.preventDefault();
+        this.loadReportsData();
+        this.showToast('Relatório atualizado!', 'success');
+    }
+
+    /**
+     * Handle export to Excel button click
+     */
+    async handleExportExcel(e) {
+        e.preventDefault();
+        await this.exportReport('excel');
+    }
+
+    /**
+     * Handle export to PDF button click
+     */
+    async handleExportPDF(e) {
+        e.preventDefault();
+        await this.exportReport('pdf');
+    }
+
+    /**
+     * Export report in specified format
+     */
+    async exportReport(format) {
+        try {
+            // Get current filter values
+            const dateFrom = this.elements.dateFrom.value;
+            const dateTo = this.elements.dateTo.value;
+            const operation = this.elements.operationFilter.value;
+
+            // Build query parameters
+            const params = new URLSearchParams();
+            params.append('format', format);
+            if (dateFrom) params.append('dateFrom', dateFrom);
+            if (dateTo) params.append('dateTo', dateTo);
+            if (operation) params.append('operation', operation);
+
+            // Show loading state
+            const button = format === 'excel' ? this.elements.exportExcelBtn : this.elements.exportPdfBtn;
+            const originalText = button.innerHTML;
+            button.innerHTML = '<i data-feather="download"></i> Exportando...';
+            button.disabled = true;
+
+            // Make request to export endpoint
+            const response = await this.makeAuthenticatedRequest(`/api/v2/reports/usage/export?${params.toString()}`, {
+                method: 'GET'
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erro ${response.status}: ${response.statusText}`);
+            }
+
+            // Get the blob and create download link
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            
+            // Set filename based on format
+            const date = new Date().toISOString().split('T')[0];
+            const extension = format === 'excel' ? 'xlsx' : 'pdf';
+            link.download = `relatorio_uso_${date}.${extension}`;
+            
+            // Trigger download
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
+            this.showToast(`Relatório ${format.toUpperCase()} exportado com sucesso!`, 'success');
+
+        } catch (error) {
+            console.error(`Error exporting ${format}:`, error);
+            this.showToast(`Erro ao exportar relatório em ${format.toUpperCase()}`, 'error');
+        } finally {
+            // Restore button state
+            const button = format === 'excel' ? this.elements.exportExcelBtn : this.elements.exportPdfBtn;
+            const icon = format === 'excel' ? 'file-text' : 'file';
+            button.innerHTML = `<i data-feather="${icon}"></i> ${format === 'excel' ? 'Excel' : 'PDF'}`;
+            button.disabled = false;
+            
+            // Replace feather icons
+            if (typeof feather !== 'undefined') {
+                feather.replace();
+            }
+        }
+    }
+
+    /**
+     * Handle apply filters button click
+     */
+    handleApplyFilters(e) {
+        e.preventDefault();
+        
+        if (!this.validateDateRange()) {
+            return;
+        }
+
+        // Update filters state
+        this.state.reportsFilters = {
+            dateFrom: this.elements.dateFrom.value,
+            dateTo: this.elements.dateTo.value,
+            operation: this.elements.operationFilter.value
+        };
+
+        this.updatePeriodText();
+        this.state.reportsCurrentPage = 1; // Reset to first page
+        this.loadReportsData();
+    }
+
+    /**
+     * Handle clear filters button click
+     */
+    handleClearFilters(e) {
+        e.preventDefault();
+        this.initializeReportsFilters();
+        this.loadReportsData();
+    }
+
+    /**
+     * Validate date range
+     */
+    validateDateRange() {
+        const dateFrom = new Date(this.elements.dateFrom.value);
+        const dateTo = new Date(this.elements.dateTo.value);
+
+        if (dateFrom > dateTo) {
+            this.showToast('A data inicial não pode ser maior que a data final', 'error');
+            return false;
+        }
+
+        const daysDiff = Math.ceil((dateTo - dateFrom) / (1000 * 60 * 60 * 24));
+        if (daysDiff > 365) {
+            this.showToast('O período máximo é de 365 dias', 'warning');
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Update period text display
+     */
+    updatePeriodText() {
+        const dateFrom = new Date(this.state.reportsFilters.dateFrom);
+        const dateTo = new Date(this.state.reportsFilters.dateTo);
+        
+        const fromStr = dateFrom.toLocaleDateString('pt-BR');
+        const toStr = dateTo.toLocaleDateString('pt-BR');
+        
+        this.elements.periodText.textContent = `Período: ${fromStr} - ${toStr}`;
+    }
+
+    /**
+     * Load reports data (metrics + table)
+     */
+    async loadReportsData() {
+        try {
+            // Load metrics and table data in parallel
+            await Promise.all([
+                this.loadReportsMetrics(),
+                this.renderReportsTable(this.state.reportsCurrentPage)
+            ]);
+            
+            // Update last updated time
+            this.elements.lastUpdatedText.textContent = `Atualizado: ${new Date().toLocaleTimeString('pt-BR')}`;
+        } catch (error) {
+            console.error('Error loading reports data:', error);
+            this.showToast('Erro ao carregar dados dos relatórios', 'error');
+        }
+    }
+
+    /**
+     * Load reports metrics for dashboard
+     */
+    async loadReportsMetrics() {
+        try {
+            const params = new URLSearchParams({
+                dateFrom: this.state.reportsFilters.dateFrom || '',
+                dateTo: this.state.reportsFilters.dateTo || '',
+                operation: this.state.reportsFilters.operation || ''
+            });
+
+            const response = await this.makeAuthenticatedRequest(`/api/v2/reports/metrics?${params}`);
+            const result = await response.json();
+
+            if (result.success) {
+                this.state.reportsMetrics = result.data;
+                this.updateMetricsDisplay();
+            } else {
+                throw new Error(result.message || 'Erro ao carregar métricas');
+            }
+        } catch (error) {
+            console.error('Error loading metrics:', error);
+            this.resetMetricsDisplay();
+        }
+    }
+
+    /**
+     * Update metrics display
+     */
+    updateMetricsDisplay() {
+        const metrics = this.state.reportsMetrics;
+        const canViewFinancial = this.canViewFinancialData();
+        
+        this.elements.totalOperations.textContent = this.formatNumber(metrics.totalOperations || 0);
+        this.elements.successRate.textContent = `${(metrics.successRate || 0).toFixed(1)}%`;
+        this.elements.totalImages.textContent = this.formatNumber(metrics.totalImages || 0);
+        this.elements.avgProcessingTime.textContent = `${(metrics.avgProcessingTime || 0).toFixed(1)}s`;
+        
+        // Show financial data only for ADMINs
+        if (canViewFinancial) {
+            this.elements.totalRevenue.textContent = `R$${(metrics.totalCustomerCost || 0).toFixed(2)}`;
+            this.elements.totalProfit.textContent = `R$${(metrics.totalProfit || 0).toFixed(2)}`;
+            this.elements.profitMargin.textContent = `${(metrics.profitMargin || 0).toFixed(1)}%`;
+            
+            // Show financial metric cards
+            this.showElement(this.elements.totalRevenue.closest('.metric-card'));
+            this.showElement(this.elements.totalProfit.closest('.metric-card'));
+            this.showElement(this.elements.profitMargin.closest('.metric-card'));
+        } else {
+            // Hide financial metric cards for non-admin users
+            this.hideElement(this.elements.totalRevenue.closest('.metric-card'));
+            this.hideElement(this.elements.totalProfit.closest('.metric-card'));
+            this.hideElement(this.elements.profitMargin.closest('.metric-card'));
+        }
+    }
+
+    /**
+     * Reset metrics display
+     */
+    resetMetricsDisplay() {
+        this.elements.totalOperations.textContent = '-';
+        this.elements.successRate.textContent = '-';
+        this.elements.totalRevenue.textContent = '-';
+        this.elements.totalProfit.textContent = '-';
+        this.elements.profitMargin.textContent = '-';
+        this.elements.totalImages.textContent = '-';
+        this.elements.avgProcessingTime.textContent = '-';
+    }
+
+    /**
+     * Format number for display
+     */
+    formatNumber(num) {
+        return new Intl.NumberFormat('pt-BR').format(num);
     }
 
     /**
@@ -143,8 +585,18 @@ class PSDGeneratorApp {
     async renderReportsTable(page = 1) {
         this.state.reportsCurrentPage = page;
         this.showLoading('Carregando relatório...');
+        
         try {
-            const response = await this.makeAuthenticatedRequest(`/api/v2/reports/usage?page=${page}&pageSize=15`);
+            // Build query parameters with filters
+            const params = new URLSearchParams({
+                page: page.toString(),
+                pageSize: '15',
+                dateFrom: this.state.reportsFilters.dateFrom || '',
+                dateTo: this.state.reportsFilters.dateTo || '',
+                operation: this.state.reportsFilters.operation || ''
+            });
+
+            const response = await this.makeAuthenticatedRequest(`/api/v2/reports/usage?${params}`);
             const result = await response.json();
 
             if (!result.success) {
@@ -154,8 +606,19 @@ class PSDGeneratorApp {
             const { data, ...paginationInfo } = result.data;
             const tableContainer = this.elements.reportsTableContainer;
 
+            // Update results count
+            this.elements.resultsCount.textContent = `${paginationInfo.total} resultados encontrados`;
+
             if (data.length === 0) {
-                tableContainer.innerHTML = '<div class="empty-state"><p>Nenhum dado de uso encontrado.</p></div>';
+                tableContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i data-feather="inbox" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                        <p>Nenhum dado encontrado para os filtros selecionados.</p>
+                        <button onclick="app.handleClearFilters(event)" class="btn btn-secondary">
+                            Limpar Filtros
+                        </button>
+                    </div>
+                `;
                 this.elements.reportsPaginationContainer.innerHTML = '';
                 return;
             }
@@ -165,26 +628,94 @@ class PSDGeneratorApp {
 
             const thead = table.createTHead();
             const headerRow = thead.insertRow();
-            const headers = ['Usuário', 'Operação', 'Data', 'Status'];
-            headers.forEach(text => {
+            // Check if we have any batch operations to show quantity column
+            const hasBatchOperations = data.some(row => row.operation === 'generateImagesBatch');
+            
+            // Define headers based on user permissions
+            const baseHeaders = [
+                { key: 'user', label: 'Usuário' },
+                { key: 'operation', label: 'Operação' },
+                { key: 'timestamp', label: 'Data/Hora' },
+                { key: 'processing_time', label: 'Tempo (s)' }
+            ];
+
+            const financialHeaders = this.canViewFinancialData() ? [
+                { key: 'customerCost', label: 'Receita (R$)' },
+                { key: 'profit', label: 'Lucro (R$)' },
+                { key: 'profitMargin', label: 'Margem (%)' }
+            ] : [];
+
+            const quantityHeaders = hasBatchOperations ? [{ key: 'quantity', label: 'Quantidade' }] : [];
+            
+            const statusHeaders = [{ key: 'status', label: 'Status' }];
+
+            const headers = [...baseHeaders, ...financialHeaders, ...quantityHeaders, ...statusHeaders];
+            
+            headers.forEach(header => {
                 const th = document.createElement('th');
-                th.textContent = text;
+                th.textContent = header.label;
+                th.className = `th-${header.key}`;
                 headerRow.appendChild(th);
             });
 
             const tbody = table.createTBody();
             data.forEach(row => {
                 const tr = tbody.insertRow();
-                tr.innerHTML = `
-                    <td>${row.user}</td>
-                    <td>${row.operation}</td>
-                    <td>${new Date(row.timestamp).toLocaleString('pt-BR')}</td>
-                    <td>
+                const operationName = this.getOperationDisplayName(row.operation);
+                const processingTime = row.processing_time ? `${(row.processing_time / 1000).toFixed(2)}s` : '-';
+                const customerCost = row.customerCost ? `R$${Number(row.customerCost).toFixed(2)}` : '-';
+                const profit = row.profit ? `R$${Number(row.profit).toFixed(2)}` : '-';
+                const profitMargin = row.profitMargin ? `${Number(row.profitMargin).toFixed(1)}%` : '-';
+                const quantity = row.quantity ? this.formatNumber(row.quantity) : '-';
+                
+                // Build the row HTML dynamically
+                let rowHTML = `
+                    <td class="td-user">
+                        <div class="user-info">
+                            <i data-feather="user" class="user-icon"></i>
+                            <span>${row.user}</span>
+                        </div>
+                    </td>
+                    <td class="td-operation">
+                        <span class="operation-badge operation-${row.operation.toLowerCase()}">
+                            ${operationName}
+                        </span>
+                    </td>
+                    <td class="td-timestamp">${new Date(row.timestamp).toLocaleString('pt-BR')}</td>
+                    <td class="td-processing-time">${processingTime}</td>
+                `;
+
+                // Add financial columns only for ADMINs
+                if (this.canViewFinancialData()) {
+                    rowHTML += `
+                        <td class="td-cost">${customerCost}</td>
+                        <td class="td-profit ${Number(row.profit) >= 0 ? 'profit-positive' : 'profit-negative'}">${profit}</td>
+                        <td class="td-margin ${Number(row.profitMargin) >= 0 ? 'margin-positive' : 'margin-negative'}">${profitMargin}</td>
+                    `;
+                }
+
+                // Add quantity column only if we have batch operations
+                if (hasBatchOperations) {
+                    rowHTML += `
+                        <td class="td-quantity">
+                            ${row.operation === 'generateImagesBatch' ? 
+                                `<span class="quantity-badge">${quantity} imgs</span>` : 
+                                '<span class="quantity-na">-</span>'
+                            }
+                        </td>
+                    `;
+                }
+
+                rowHTML += `
+                    <td class="td-status">
                         <span class="status-badge ${row.status.toLowerCase() === 'success' ? 'success' : 'failed'}">
-                            ${row.status}
+                            <i data-feather="${row.status.toLowerCase() === 'success' ? 'check-circle' : 'x-circle'}" class="status-icon"></i>
+                            ${row.status === 'success' ? 'Sucesso' : 'Falhou'}
                         </span>
                     </td>
                 `;
+
+                tr.innerHTML = rowHTML;
             });
 
             tableContainer.innerHTML = '';
@@ -193,11 +724,35 @@ class PSDGeneratorApp {
 
         } catch (error) {
             this.showToast(error.message, 'error');
-            this.elements.reportsTableContainer.innerHTML = '<div class="empty-state"><p>Erro ao carregar relatório.</p></div>';
+            this.elements.reportsTableContainer.innerHTML = `
+                <div class="empty-state error-state">
+                    <i data-feather="alert-triangle" style="font-size: 3rem; margin-bottom: 1rem; color: #ff6b6b;"></i>
+                    <p>Erro ao carregar relatório.</p>
+                    <button onclick="app.handleRefreshReports(event)" class="btn btn-primary">
+                        <i data-feather="refresh-cw"></i>
+                        Tentar Novamente
+                    </button>
+                </div>
+            `;
+            this.elements.resultsCount.textContent = 'Erro ao carregar dados';
         } finally {
             this.hideLoading();
-            feather.replace();
+            if (typeof feather !== 'undefined') {
+                feather.replace();
+            }
         }
+    }
+
+    /**
+     * Get display name for operation
+     */
+    getOperationDisplayName(operation) {
+        const names = {
+            'extractPSDData': 'Extração PSD',
+            'generateImagesBatch': 'Geração em Lote',
+            'generateSingleImage': 'Geração Individual'
+        };
+        return names[operation] || operation;
     }
 
     /**
@@ -242,6 +797,59 @@ class PSDGeneratorApp {
     // ... (rest of the class methods) ...
 
     /**
+     * Load tenant configuration
+     */
+    async loadTenantConfig() {
+        try {
+            const response = await fetch('/config', {
+                method: 'GET',
+                headers: this.getHeaders()
+            });
+            const result = await response.json();
+            
+            if (result.success) {
+                this.state.tenantConfig = result.data.tenant;
+                console.log('Tenant config loaded:', this.state.tenantConfig);
+                
+                // Apply tenant branding
+                this.applyTenantBranding();
+            } else {
+                console.error('Failed to load tenant config:', result.message);
+            }
+        } catch (error) {
+            console.error('Error loading tenant config:', error);
+        }
+    }
+
+    /**
+     * Apply tenant-specific branding
+     */
+    applyTenantBranding() {
+        if (!this.state.tenantConfig) return;
+        
+        const config = this.state.tenantConfig;
+        
+        // Update page title
+        document.title = config.displayName;
+        
+        // Apply primary color as CSS variable
+        document.documentElement.style.setProperty('--primary-color', config.primaryColor);
+        
+        // Update logo if exists
+        const logoElement = document.querySelector('.logo img');
+        if (logoElement && config.logo) {
+            logoElement.src = config.logo;
+            logoElement.alt = config.name;
+        }
+        
+        // Add tenant class to body for theme-specific styling
+        document.body.className = document.body.className.replace(/theme-\w+/, '');
+        document.body.classList.add(`theme-${config.theme}`);
+        
+        console.log(`Applied ${config.name} branding with ${config.theme} theme`);
+    }
+
+    /**
      * Initialize authentication system
      */
     async initAuthentication() {
@@ -263,7 +871,10 @@ class PSDGeneratorApp {
      */
     async loadAuthConfig() {
         try {
-            const response = await fetch('/api/auth/config');
+            const response = await fetch('/api/auth/config', {
+                method: 'GET',
+                headers: this.getHeaders()
+            });
             const result = await response.json();
             
             if (result.success) {
@@ -281,6 +892,17 @@ class PSDGeneratorApp {
                 enableCrmAuth: false
             };
         }
+    }
+
+    /**
+     * Clear invalid tokens from localStorage
+     */
+    clearAuthStorage() {
+        localStorage.removeItem('auth_token');
+        this.state.token = null;
+        this.state.user = null;
+        this.state.isAuthenticated = false;
+        console.log('Authentication storage cleared');
     }
 
     /**
@@ -320,12 +942,15 @@ class PSDGeneratorApp {
      */
     async validateCrmToken(token) {
         try {
+            const headers = {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'x-tenant': this.state.tenant
+            };
+            
             const response = await fetch('/api/auth/verify', {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
+                headers: headers
             });
 
             const result = await response.json();
@@ -360,12 +985,15 @@ class PSDGeneratorApp {
      */
     async validateLocalToken(token) {
         try {
+            const headers = {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'x-tenant': this.state.tenant
+            };
+            
             const response = await fetch('/api/auth/verify', {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
+                headers: headers
             });
 
             const result = await response.json();
@@ -385,8 +1013,8 @@ class PSDGeneratorApp {
         } catch (error) {
             console.error('Local token validation failed:', error);
             
-            // Remove invalid token and show login
-            localStorage.removeItem('auth_token');
+            // Clear invalid authentication data
+            this.clearAuthStorage();
             this.showLoginScreen();
         }
     }
@@ -487,9 +1115,7 @@ class PSDGeneratorApp {
         try {
             const response = await fetch('/api/auth/login', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
+                headers: this.getHeaders(),
                 body: JSON.stringify(loginData)
             });
 
@@ -553,9 +1179,7 @@ class PSDGeneratorApp {
         try {
             const response = await fetch('/api/auth/register', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
+                headers: this.getHeaders(),
                 body: JSON.stringify(registerData)
             });
 
@@ -1387,5 +2011,5 @@ class PSDGeneratorApp {
 
 // Initialize the application when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
-    new PSDGeneratorApp();
+    window.app = new PSDGeneratorApp();
 });

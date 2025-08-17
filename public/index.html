@@ -346,24 +346,169 @@
 
         <!-- Reports Section -->
         <section id="reports-section" class="reports-section hidden">
+            <!-- Reports Header -->
             <div class="reports-header">
-                <h2>Relatório de Uso</h2>
+                <div class="reports-title">
+                    <button id="back-to-main-btn" class="btn btn-secondary">
+                        <i data-feather="arrow-left"></i>
+                        Voltar
+                    </button>
+                    <h2>
+                        <i data-feather="bar-chart-2"></i>
+                        Relatório de Uso da CE.SDK
+                    </h2>
+                </div>
                 <div class="reports-actions">
+                    <button id="refresh-reports-btn" class="btn btn-secondary" title="Atualizar dados">
+                        <i data-feather="refresh-cw"></i>
+                        Atualizar
+                    </button>
                     <button id="export-excel-btn" class="btn btn-secondary">
                         <i data-feather="file-text"></i>
-                        Exportar para Excel
+                        Excel
                     </button>
                     <button id="export-pdf-btn" class="btn btn-secondary">
                         <i data-feather="file"></i>
-                        Exportar para PDF
+                        PDF
                     </button>
                 </div>
             </div>
-            <div id="reports-table-container" class="reports-table-container">
-                <!-- Tabela será gerada dinamicamente aqui -->
+
+            <!-- Filters Section -->
+            <div class="reports-filters">
+                <div class="filters-container">
+                    <div class="filter-group">
+                        <label for="date-from">Data Inicial:</label>
+                        <input type="date" id="date-from" class="filter-input">
+                    </div>
+                    <div class="filter-group">
+                        <label for="date-to">Data Final:</label>
+                        <input type="date" id="date-to" class="filter-input">
+                    </div>
+                    <div class="filter-group">
+                        <label for="operation-filter">Operação:</label>
+                        <select id="operation-filter" class="filter-input">
+                            <option value="">Todas as operações</option>
+                            <option value="extractPSDData">Extração de PSD</option>
+                            <option value="generateImagesBatch">Geração em Lote</option>
+                            <option value="generateSingleImage">Geração Individual</option>
+                        </select>
+                    </div>
+                    <div class="filter-actions">
+                        <button id="apply-filters-btn" class="btn btn-primary">
+                            <i data-feather="search"></i>
+                            Aplicar Filtros
+                        </button>
+                        <button id="clear-filters-btn" class="btn btn-secondary">
+                            <i data-feather="x"></i>
+                            Limpar
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div id="reports-pagination-container" class="reports-pagination-container">
-                <!-- Controles de paginação serão gerados aqui -->
+
+            <!-- Dashboard Metrics -->
+            <div id="reports-dashboard" class="reports-dashboard">
+                <div class="metrics-container">
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="activity"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="total-operations">-</h3>
+                            <p>Total de Operações</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="check-circle"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="success-rate">-</h3>
+                            <p>Taxa de Sucesso</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="dollar-sign"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="total-revenue">-</h3>
+                            <p>Receita Total (R$)</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="trending-up"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="total-profit">-</h3>
+                            <p>Lucro Total (R$)</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="percent"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="profit-margin">-</h3>
+                            <p>Margem de Lucro</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="image"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="total-images">-</h3>
+                            <p>Imagens Geradas</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">
+                            <i data-feather="clock"></i>
+                        </div>
+                        <div class="metric-content">
+                            <h3 id="avg-processing-time">-</h3>
+                            <p>Tempo Médio (s)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Period Info -->
+            <div id="reports-period-info" class="reports-period-info">
+                <div class="period-container">
+                    <div class="period-info">
+                        <i data-feather="calendar"></i>
+                        <span id="period-text">Período: Últimos 30 dias</span>
+                    </div>
+                    <div class="last-updated">
+                        <i data-feather="clock"></i>
+                        <span id="last-updated-text">Atualizado: Agora</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports Table -->
+            <div class="reports-content">
+                <div class="reports-table-header">
+                    <h3>
+                        <i data-feather="list"></i>
+                        Histórico Detalhado
+                    </h3>
+                    <div class="table-controls">
+                        <div class="results-info">
+                            <span id="results-count">Carregando...</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="reports-table-container" class="reports-table-container">
+                    <!-- Tabela será gerada dinamicamente aqui -->
+                </div>
+                <div id="reports-pagination-container" class="reports-pagination-container">
+                    <!-- Controles de paginação serão gerados aqui -->
+                </div>
             </div>
         </section>
     </main>
@@ -386,6 +531,8 @@
     <div class="toast-container" id="toast-container"></div>
 
     <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.js"></script>
+    <script src="tenant-selector.js" defer></script>
     <script src="script.js" defer></script>
 </body>
 </html>

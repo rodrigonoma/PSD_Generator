@@ -16,6 +16,7 @@ import {
   notFoundHandler,
   ensureDirectories 
 } from './middleware';
+import { extractTenantFromSubdomain } from './middleware/subdomain';
 import routes from './routes';
 
 class BusinessPerformanceStudioServer {
@@ -58,6 +59,9 @@ class BusinessPerformanceStudioServer {
   private initializeMiddleware(): void {
     // Trust proxy for rate limiting behind reverse proxy
     this.app.set('trust proxy', 1);
+
+    // Extract tenant from subdomain (PRIMEIRO middleware)
+    this.app.use(extractTenantFromSubdomain);
 
     // Security middleware
     this.app.use(securityMiddleware);

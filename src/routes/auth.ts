@@ -37,6 +37,12 @@ const registerSchema = Joi.object({
   firstName: Joi.string().max(50).optional(),
   lastName: Joi.string().max(50).optional(),
   company: Joi.string().max(100).optional(),
+  empresa: Joi.string().alphanum().min(2).max(20).required().messages({
+    'string.alphanum': 'Empresa deve conter apenas letras e números',
+    'string.min': 'Empresa deve ter pelo menos 2 caracteres',
+    'string.max': 'Empresa deve ter no máximo 20 caracteres',
+    'any.required': 'Empresa é obrigatória',
+  }),
 });
 
 // ===== ROTAS PÚBLICAS =====

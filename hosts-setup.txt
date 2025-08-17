@@ -1,0 +1,13 @@
+# Adicionar estas linhas ao arquivo C:\Windows\System32\drivers\etc\hosts
+# Para simular os subdomínios em desenvolvimento local
+
+127.0.0.1    construpar.localhost
+127.0.0.1    bp8.localhost
+127.0.0.1    hypnobox.localhost
+127.0.0.1    demo.localhost
+
+# Ou se preferir usar o padrão de produção:
+127.0.0.1    construpar.hypnobox.bp.local
+127.0.0.1    bp8.hypnobox.bp.local
+127.0.0.1    hypnobox.hypnobox.bp.local
+127.0.0.1    demo.hypnobox.bp.local

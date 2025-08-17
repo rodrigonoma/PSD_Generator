@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { PSDController } from '../controllers/PSDController';
 import { HealthController } from '../controllers/HealthController';
+import TenantConfigController from '../controllers/TenantConfigController';
 import { uploadMiddleware, authenticateToken, optionalAuth } from '../middleware';
 import { validateBody, imageGenerationSchema, singleImageGenerationSchema } from '../validators';
 import authRoutes from './auth';
 import reportRoutes from './reports';
+import costRoutes from './costs';
 
 const router = Router();
 
@@ -15,6 +17,11 @@ const healthController = new HealthController();
 // Authentication routes
 router.use('/api/auth', authRoutes);
 router.use('/api/v2/reports', reportRoutes);
+router.use('/api/v2/costs', costRoutes);
+
+// Tenant configuration routes (public - no auth required)
+router.get('/config', TenantConfigController.getConfig);
+router.get('/api/tenants', TenantConfigController.getAvailableTenants);
 
 // Health check routes
 router.get('/health', healthController.getHealth);

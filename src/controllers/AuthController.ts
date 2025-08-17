@@ -85,6 +85,7 @@ export class AuthController {
     try {
       const { email, password }: LoginCredentials = req.body;
 
+
       if (!email || !password) {
         const response: ApiResponse = {
           success: false,
@@ -95,11 +96,23 @@ export class AuthController {
         return;
       }
 
+      // Verificar se o tenant database está disponível
+      if (!req.tenantDb) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Erro de configuração do tenant',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(500).json(response);
+        return;
+      }
+
       const ipAddress = req.ip;
       const userAgent = req.get('User-Agent');
 
-      const authToken = await AuthService.login(
+      const authToken = await AuthService.loginWithTenant(
         { email, password },
+        req.tenantDb,
         ipAddress,
         userAgent
       );

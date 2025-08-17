@@ -19,6 +19,7 @@ model User {
   firstName       String?
   lastName        String?
   company         String?
+  empresa         String   // Multi-tenant identifier (e.g., "construpar", "hypnobox")
   role            UserRole @default(USER)
   isActive        Boolean  @default(true)
   emailVerified   Boolean  @default(false)
@@ -132,7 +133,11 @@ model UsageLog {
   success         Boolean
   errorType       String?
   errorMessage    String?     @db.Text
-  cost            Decimal?    @db.Decimal(8,4)  // Custo estimado da operação
+  realCost        Decimal?    @db.Decimal(8,4)  // Custo real pago ao fornecedor
+  customerCost    Decimal?    @db.Decimal(8,4)  // Custo cobrado do cliente (preço de venda)
+  profit          Decimal?    @db.Decimal(8,4)  // Lucro = customerCost - realCost
+  profitMargin    Decimal?    @db.Decimal(5,2)  // Margem % = (profit / customerCost) * 100
+  costRuleId      String?     // ID da regra de custo utilizada
   metadata        String?     @db.Text          // Dados adicionais (JSON como string)
   timestamp       DateTime    @default(now())
 
@@ -214,4 +219,35 @@ model DailyMetrics {
   createdAt       DateTime @default(now())
 
   @@map("daily_metrics")
+}
+
+// ===== TABELA DE CUSTOS PARAMETRIZÁVEIS =====
+model OperationCost {
+  id                        String                @id @default(uuid())
+  operationType             String                // 'extractPSDData', 'generateImagesBatch', etc.
+  costType                  OperationCostType     @default(PER_OPERATION)
+  realCost                  Decimal               @db.Decimal(8,4) // What you PAY to the provider (CE.SDK, AWS, etc.)
+  customerCost              Decimal               @db.Decimal(8,4) // What you CHARGE the customer
+  currency                  String                @default("USD")
+  minCost                   Decimal?              @db.Decimal(8,4) // Minimum cost
+  maxCost                   Decimal?              @db.Decimal(8,4) // Maximum cost
+  volumeDiscountThreshold   Int?                  // Apply discount after N units
+  volumeDiscountPercentage  Decimal?              @db.Decimal(5,2) // Discount percentage for volume
+  isActive                  Boolean               @default(true)
+  validFrom                 DateTime              @default(now())
+  validUntil                DateTime?             // null = no expiration
+  description               String?               @db.Text
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
+
+  @@unique([operationType, validFrom, isActive])
+  @@map("operation_costs")
+}
+
+enum OperationCostType {
+  PER_OPERATION   // Fixed cost per operation
+  PER_IMAGE       // Cost per image generated
+  PER_MB          // Cost per MB processed
+  PER_MINUTE      // Cost per minute of processing
+  PER_SECOND      // Cost per second of processing
 }

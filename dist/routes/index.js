@@ -1,0 +1,32 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const PSDController_1 = require("../controllers/PSDController");
+const HealthController_1 = require("../controllers/HealthController");
+const TenantConfigController_1 = __importDefault(require("../controllers/TenantConfigController"));
+const middleware_1 = require("../middleware");
+const validators_1 = require("../validators");
+const auth_1 = __importDefault(require("./auth"));
+const reports_1 = __importDefault(require("./reports"));
+const costs_1 = __importDefault(require("./costs"));
+const router = (0, express_1.Router)();
+const psdController = new PSDController_1.PSDController();
+const healthController = new HealthController_1.HealthController();
+router.use('/api/auth', auth_1.default);
+router.use('/api/v2/reports', reports_1.default);
+router.use('/api/v2/costs', costs_1.default);
+router.get('/config', TenantConfigController_1.default.getConfig);
+router.get('/api/tenants', TenantConfigController_1.default.getAvailableTenants);
+router.get('/health', healthController.getHealth);
+router.get('/health/readiness', healthController.getReadiness);
+router.get('/health/liveness', healthController.getLiveness);
+router.post('/api/v2/extract-psd-data', middleware_1.authenticateToken, middleware_1.uploadMiddleware.single('psd-file'), psdController.extractPSDData);
+router.post('/api/v2/generate-images-batch', middleware_1.authenticateToken, middleware_1.uploadMiddleware.single('psd-file'), (0, validators_1.validateBody)(validators_1.imageGenerationSchema), psdController.generateImagesBatch);
+router.post('/extract-psd-data', middleware_1.optionalAuth, middleware_1.uploadMiddleware.single('psd-file'), psdController.extractPSDData);
+router.post('/generate-images-batch', middleware_1.optionalAuth, middleware_1.uploadMiddleware.single('psd-file'), (0, validators_1.validateBody)(validators_1.imageGenerationSchema), psdController.generateImagesBatch);
+router.post('/generate-image', middleware_1.optionalAuth, (0, validators_1.validateBody)(validators_1.singleImageGenerationSchema), psdController.generateSingleImage);
+exports.default = router;
+//# sourceMappingURL=index.js.map

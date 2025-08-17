@@ -326,6 +326,68 @@ export class HybridAuthService {
       throw error;
     }
   }
+
+  /**
+   * Verificar token (local ou CRM) com suporte a multi-tenant
+   */
+  async verifyToken(token: string, tenantDb?: any): Promise<JwtPayload> {
+    // 1. Tentar validação local primeiro (mais rápido)
+    if (this.enableLocalAuth) {
+      try {
+        let localPayload;
+        if (tenantDb) {
+          localPayload = await AuthService.verifyTokenWithTenant(token, tenantDb);
+        } else {
+          localPayload = await AuthService.verifyToken(token);
+        }
+        
+        if (localPayload) {
+          logger.debug('Token validated locally', { 
+            userId: localPayload.userId,
+            empresa: localPayload.empresa 
+          });
+          return localPayload;
+        }
+      } catch (error) {
+        logger.debug('Local token validation failed, trying CRM', { 
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        });
+      }
+    }
+
+    // 2. Tentar validação CRM se local falhou
+    if (this.enableCrmAuth) {
+      try {
+        const crmPayload = await this.validateCrmToken(token);
+        if (crmPayload) {
+          // Sincronizar usuário localmente
+          const localUser = await this.syncCrmUser(crmPayload);
+          
+          // Converter para formato local
+          const localPayload: JwtPayload = {
+            userId: localUser.id,
+            email: localUser.email,
+            role: localUser.role,
+            empresa: localUser.empresa,
+          };
+
+          logger.info('Token validated via CRM', { 
+            userId: localPayload.userId,
+            crmUserId: crmPayload.userId 
+          });
+          
+          return localPayload;
+        }
+      } catch (error) {
+        logger.debug('CRM token validation failed', { 
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        });
+      }
+    }
+
+    // 3. Ambas validações falharam
+    throw new Error('Token inválido em ambos os sistemas');
+  }
 }
 
 export default new HybridAuthService();

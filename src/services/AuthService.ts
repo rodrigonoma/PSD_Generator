@@ -17,6 +17,7 @@ export interface RegisterData {
   firstName?: string;
   lastName?: string;
   company?: string;
+  empresa: string;
 }
 
 export interface AuthToken {
@@ -29,6 +30,7 @@ export interface JwtPayload {
   userId: string;
   email: string;
   role: UserRole;
+  empresa: string;  // Multi-tenant claim
   iat?: number;
   exp?: number;
 }
@@ -81,6 +83,7 @@ export class AuthService {
           firstName: data.firstName,
           lastName: data.lastName,
           company: data.company,
+          empresa: data.empresa,
           role: UserRole.USER,
         },
       });
@@ -163,6 +166,57 @@ export class AuthService {
   }
 
   /**
+   * Login do usuário com tenant database específico
+   */
+  async loginWithTenant(credentials: LoginCredentials, tenantDb: any, ipAddress?: string, userAgent?: string): Promise<AuthToken> {
+    try {
+      // Buscar usuário no banco do tenant
+      const user = await tenantDb.user.findUnique({
+        where: { email: credentials.email },
+      });
+
+      if (!user || !user.isActive) {
+        throw new Error('Credenciais inválidas');
+      }
+
+      // Verificar senha
+      const isPasswordValid = await bcrypt.compare(credentials.password, user.password);
+      if (!isPasswordValid) {
+        throw new Error('Credenciais inválidas');
+      }
+
+      // Atualizar último login
+      await tenantDb.user.update({
+        where: { id: user.id },
+        data: { lastLogin: new Date() },
+      });
+
+      // Log de auditoria
+      await this.createAuditLogWithTenant(tenantDb, user.id, 'LOGIN', 'user', user.id, {
+        email: credentials.email,
+      }, ipAddress, userAgent);
+
+      logger.info('User logged in successfully with tenant database', {
+        userId: user.id,
+        email: user.email,
+        empresa: user.empresa,
+        service: 'auth',
+      });
+
+      // Gerar token
+      return this.generateToken(user);
+
+    } catch (error) {
+      logger.error('Login failed with tenant database', {
+        email: credentials.email,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'auth',
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Verificar token JWT
    */
   async verifyToken(token: string): Promise<JwtPayload> {
@@ -183,6 +237,38 @@ export class AuthService {
       return decoded;
     } catch (error) {
       logger.warn('Token verification failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'auth',
+      });
+      throw new Error('Token inválido');
+    }
+  }
+
+  /**
+   * Verificar token JWT com tenant database específico
+   */
+  async verifyTokenWithTenant(token: string, tenantDb: any): Promise<JwtPayload> {
+    try {
+      const decoded = jwt.verify(token, this.jwtSecret) as JwtPayload;
+      
+      // Verificar se usuário ainda existe e está ativo no banco do tenant
+      const user = await tenantDb.user.findUnique({
+        where: { id: decoded.userId },
+        select: { id: true, isActive: true, empresa: true },
+      });
+
+      if (!user || !user.isActive) {
+        throw new Error('Token inválido');
+      }
+
+      // Verificar se a empresa do token confere com a empresa do usuário
+      if (decoded.empresa !== user.empresa) {
+        throw new Error('Token inválido para esta empresa');
+      }
+
+      return decoded;
+    } catch (error) {
+      logger.warn('Token verification with tenant failed', {
         error: error instanceof Error ? error.message : 'Unknown error',
         service: 'auth',
       });
@@ -246,6 +332,7 @@ export class AuthService {
       userId: user.id,
       email: user.email,
       role: user.role,
+      empresa: user.empresa,
     };
 
     const token = jwt.sign(payload, this.jwtSecret, {
@@ -289,6 +376,41 @@ export class AuthService {
       });
     } catch (error) {
       logger.error('Failed to create audit log', {
+        userId,
+        action,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'auth',
+      });
+    }
+  }
+
+  /**
+   * Criar log de auditoria com tenant database específico
+   */
+  private async createAuditLogWithTenant(
+    tenantDb: any,
+    userId: string,
+    action: string,
+    resource?: string,
+    resourceId?: string,
+    details?: any,
+    ipAddress?: string,
+    userAgent?: string
+  ): Promise<void> {
+    try {
+      await tenantDb.auditLog.create({
+        data: {
+          userId,
+          action,
+          resource,
+          resourceId,
+          details: details ? JSON.stringify(details) : null,
+          ipAddress,
+          userAgent,
+        },
+      });
+    } catch (error) {
+      logger.error('Failed to create audit log with tenant database', {
         userId,
         action,
         error: error instanceof Error ? error.message : 'Unknown error',

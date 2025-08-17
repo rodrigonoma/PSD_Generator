@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { PSDService } from '../services/PSDService';
-import UsageTrackingService from '../services/UsageTrackingService';
+import { UsageTrackingService } from '../services/UsageTrackingService';
 import config from '../config';
 import logger from '../utils/logger';
 import { ApiResponse, BatchGenerationResponse, ImageGenerationRequest, ImageGenerationResult } from '../models';
@@ -42,8 +42,9 @@ export class PSDController {
       const processingTime = Date.now() - startTime;
 
       // Log do uso da CE.SDK
-      if (req.user) {
-        await UsageTrackingService.logUsage({
+      if (req.user && req.tenantDb) {
+        const usageService = UsageTrackingService.withTenantDb(req.tenantDb);
+        await usageService.logUsage({
           userId,
           operation: 'extractPSDData',
           cesdkCalls: 1,
@@ -71,8 +72,9 @@ export class PSDController {
       logger.error('Error in extractPSDData:', error);
 
       // Log do erro
-      if (req.user) {
-        await UsageTrackingService.logUsage({
+      if (req.user && req.tenantDb) {
+        const usageService = UsageTrackingService.withTenantDb(req.tenantDb);
+        await usageService.logUsage({
           userId,
           operation: 'extractPSDData',
           cesdkCalls: 1,
@@ -105,6 +107,9 @@ export class PSDController {
     const startTime = Date.now();
     const userId = req.user?.userId || 'anonymous';
     let generationId: string | undefined;
+    
+    // Criar instância do UsageTrackingService com tenant database
+    const usageService = req.tenantDb ? UsageTrackingService.withTenantDb(req.tenantDb) : null;
 
     try {
       if (!req.file) {
@@ -140,8 +145,8 @@ export class PSDController {
       }
 
       // Criar registro de geração (apenas para usuários autenticados)
-      if (req.user) {
-        generationId = await UsageTrackingService.createImageGeneration({
+      if (req.user && usageService) {
+        generationId = await usageService.createImageGeneration({
           userId,
           originalFileName: req.file.originalname,
           batchSize: items.length,
@@ -149,7 +154,7 @@ export class PSDController {
           settings: { outputPathBase, items: items.length },
         });
 
-        await UsageTrackingService.updateGenerationStatus(generationId, 'PROCESSING');
+        await usageService.updateGenerationStatus(generationId, 'PROCESSING');
       }
 
       logger.info(`Starting batch generation of ${items.length} images`, {
@@ -183,9 +188,9 @@ export class PSDController {
             successCount++;
 
             // Log imagem gerada com sucesso
-            if (req.user && generationId) {
+            if (req.user && generationId && usageService) {
               const fileSize = fs.existsSync(outputPath) ? fs.statSync(outputPath).size : 0;
-              await UsageTrackingService.logGeneratedImage({
+              await usageService.logGeneratedImage({
                 generationId,
                 fileName: `${outputPathBase}${i}.png`,
                 originalPath: outputPath,
@@ -200,8 +205,8 @@ export class PSDController {
             failureCount++;
 
             // Log imagem com erro
-            if (req.user && generationId) {
-              await UsageTrackingService.logGeneratedImage({
+            if (req.user && generationId && usageService) {
+              await usageService.logGeneratedImage({
                 generationId,
                 fileName: `${outputPathBase}${i}.png`,
                 originalPath: outputPath,
@@ -238,8 +243,8 @@ export class PSDController {
           failureCount++;
 
           // Log erro de imagem
-          if (req.user && generationId) {
-            await UsageTrackingService.logGeneratedImage({
+          if (req.user && generationId && usageService) {
+            await usageService.logGeneratedImage({
               generationId,
               fileName: `${outputPathBase}${i}.png`,
               originalPath: outputPath,
@@ -258,8 +263,8 @@ export class PSDController {
       totalCost = successCount * 0.08; // $0.08 por imagem em batch
 
       // Finalizar tracking
-      if (req.user && generationId) {
-        await UsageTrackingService.updateGenerationStatus(
+      if (req.user && generationId && usageService) {
+        await usageService.updateGenerationStatus(
           generationId,
           failureCount === 0 ? 'COMPLETED' : (successCount > 0 ? 'COMPLETED' : 'FAILED'),
           failureCount > 0 ? `${failureCount} images failed` : undefined,
@@ -268,7 +273,7 @@ export class PSDController {
         );
 
         // Log uso geral da operação
-        await UsageTrackingService.logUsage({
+        await usageService.logUsage({
           userId,
           generationId,
           operation: 'generateImagesBatch',
@@ -313,9 +318,9 @@ export class PSDController {
       logger.error('Error in generateImagesBatch:', error);
 
       // Log erro geral
-      if (req.user) {
+      if (req.user && usageService) {
         if (generationId) {
-          await UsageTrackingService.updateGenerationStatus(
+          await usageService.updateGenerationStatus(
             generationId,
             'FAILED',
             error instanceof Error ? error.message : 'Unknown error',
@@ -324,7 +329,7 @@ export class PSDController {
           );
         }
 
-        await UsageTrackingService.logUsage({
+        await usageService.logUsage({
           userId,
           generationId,
           operation: 'generateImagesBatch',

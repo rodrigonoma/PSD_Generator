@@ -29,10 +29,13 @@ export const securityMiddleware = [
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", 'fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
-        fontSrc: ["'self'", "fonts.gstatic.com"],
-        imgSrc: ["'self'", "data:", "blob:"],
-        scriptSrc: ["'self'", 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'fonts.googleapis.com', 'https://cdnjs.cloudflare.com', 'https://cdn.img.ly'],
+        fontSrc: ["'self'", "fonts.gstatic.com", 'https://cdn.img.ly'],
+        imgSrc: ["'self'", "data:", "blob:", 'https://cdn.img.ly'],
+        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net', 'https://cdn.img.ly', 'https://unpkg.com'],
+        workerSrc: ["'self'", "blob:", 'https://cdn.img.ly'],
+        childSrc: ["'self'", "blob:", 'https://cdn.img.ly'],
+        connectSrc: ["'self'", 'https://cdn.img.ly', 'https://api.img.ly', 'blob:'],
       },
     },
   }),

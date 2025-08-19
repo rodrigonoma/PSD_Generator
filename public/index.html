@@ -13,6 +13,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ai-modal-styles.css">
+    <link rel="stylesheet" href="processing-feedback-styles.css">
+    <link rel="stylesheet" href="results-gallery-styles.css">
 </head>
 <body>
     <!-- Loading Overlay -->
@@ -307,9 +310,21 @@
                             <i data-feather="arrow-left"></i>
                             Voltar
                         </button>
-                        <button type="button" class="btn btn-primary btn-lg" id="generate-button">
+                        <button type="button" class="btn btn-secondary" id="preview-button">
+                            <i data-feather="eye"></i>
+                            Preview Rápido
+                        </button>
+                        <button type="button" class="btn btn-secondary" id="editor-button">
+                            <i data-feather="edit-3"></i>
+                            Editor Avançado
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-lg" id="generate-button">
                             <i data-feather="image"></i>
                             Gerar Imagens
+                        </button>
+                        <button type="button" class="btn btn-primary btn-lg" id="ai-generate-btn">
+                            <i data-feather="zap"></i>
+                            Gerar com IA
                         </button>
                     </div>
                 </div>
@@ -329,6 +344,10 @@
                             <button type="button" class="btn btn-secondary" id="generate-more">
                                 <i data-feather="refresh-cw"></i>
                                 Gerar Mais
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="new-psd">
+                                <i data-feather="upload"></i>
+                                Novo PSD
                             </button>
                             <button type="button" class="btn btn-primary" id="download-all">
                                 <i data-feather="download"></i>
@@ -530,9 +549,77 @@
     <!-- Toast Notifications -->
     <div class="toast-container" id="toast-container"></div>
 
+    <!-- Preview Modal -->
+    <div class="modal" id="preview-modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>
+                    <i data-feather="eye"></i>
+                    Preview - Como ficará sua imagem
+                </h3>
+                <button type="button" class="modal-close" id="preview-modal-close">
+                    <i data-feather="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="preview-container">
+                    <div class="preview-loading" id="preview-loading">
+                        <div class="spinner"></div>
+                        <p>Gerando preview...</p>
+                    </div>
+                    <canvas id="preview-canvas" style="max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 8px;"></canvas>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="refresh-preview">
+                    <i data-feather="refresh-cw"></i>
+                    Atualizar Preview
+                </button>
+                <button type="button" class="btn btn-primary" id="close-preview">
+                    <i data-feather="check"></i>
+                    OK
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Advanced Editor Modal -->
+    <div class="modal" id="editor-modal">
+        <div class="modal-content modal-fullscreen">
+            <div class="modal-header">
+                <h3>
+                    <i data-feather="edit-3"></i>
+                    Editor Avançado - CreativeEditor SDK
+                </h3>
+                <div class="editor-controls">
+                    <button type="button" class="btn btn-secondary btn-sm" id="apply-changes">
+                        <i data-feather="check"></i>
+                        Aplicar Mudanças
+                    </button>
+                    <button type="button" class="modal-close" id="editor-modal-close">
+                        <i data-feather="x"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body modal-body-editor">
+                <div class="editor-loading" id="editor-loading">
+                    <div class="spinner"></div>
+                    <p>Carregando Editor Avançado...</p>
+                </div>
+                <div id="cesdk-container" style="width: 100%; height: 100%; display: none;"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.js"></script>
     <script src="tenant-selector.js" defer></script>
-    <script src="script.js" defer></script>
+    <!-- AI Components -->
+    <script src="components/AIConfigModal.js" defer></script>
+    <script src="components/AIConfigModal-safe.js" defer></script>
+    <script src="components/ProcessingFeedback.js" defer></script>
+    <script src="components/ResultsGallery.js" defer></script>
+    <!-- Main App -->
+    <script type="module" src="script.js" defer></script>
 </body>
 </html>

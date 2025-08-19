@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug AI Components</title>
+    <link rel="stylesheet" href="public/style.css">
+    <link rel="stylesheet" href="public/ai-modal-styles.css">
+    <style>
+        body {
+            padding: 40px;
+            background: var(--bg-secondary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .debug-section {
+            background: var(--bg-primary);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+        .debug-btn {
+            padding: 10px 20px;
+            background: var(--color-primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .console-log {
+            background: #1a1a1a;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: monospace;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 Debug AI Components</h1>
+    
+    <div class="debug-section">
+        <h3>1. Verificar Carregamento</h3>
+        <button class="debug-btn" onclick="checkDependencies()">Check Dependencies</button>
+        <div id="dependencies-log" class="console-log"></div>
+    </div>
+
+    <div class="debug-section">
+        <h3>2. Teste Simples do Modal</h3>
+        <button class="debug-btn" onclick="testSimpleModal()">Test Simple Modal</button>
+        <div id="modal-log" class="console-log"></div>
+    </div>
+
+    <div class="debug-section">
+        <h3>3. Manual Modal HTML</h3>
+        <button class="debug-btn" onclick="createManualModal()">Create Manual Modal</button>
+        <button class="debug-btn" onclick="showManualModal()">Show Manual Modal</button>
+    </div>
+
+    <!-- Manual Modal HTML -->
+    <div class="ai-config-modal hidden" id="manual-modal">
+        <div class="ai-modal-overlay"></div>
+        <div class="ai-modal-content">
+            <div class="ai-modal-header">
+                <h2>🧠 Configuração Inteligente</h2>
+                <p>Configure como a IA deve otimizar suas variações</p>
+                <button type="button" class="ai-modal-close" onclick="hideManualModal()">✕</button>
+            </div>
+            <form class="ai-config-form">
+                <div class="ai-form-section">
+                    <h3>🎯 Tipo de Campanha</h3>
+                    <div class="ai-options-grid">
+                        <label class="ai-option">
+                            <input type="radio" name="campaign" value="vendas" required>
+                            <div class="ai-option-card">
+                                <div class="ai-option-icon">💰</div>
+                                <h4>Vendas</h4>
+                                <p>Foco em conversão</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="ai-form-actions">
+                    <button type="button" onclick="hideManualModal()">Cancelar</button>
+                    <button type="submit">Gerar com IA</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts sem feather primeiro -->
+    <script>
+        function log(section, message) {
+            const element = document.getElementById(section + '-log');
+            if (element) {
+                element.textContent += new Date().toLocaleTimeString() + ': ' + message + '\n';
+                element.scrollTop = element.scrollHeight;
+            }
+            console.log(message);
+        }
+
+        function checkDependencies() {
+            log('dependencies', 'Verificando dependências...');
+            
+            // Check basic CSS variables
+            const testElement = document.createElement('div');
+            testElement.style.color = 'var(--color-primary)';
+            document.body.appendChild(testElement);
+            const computedColor = getComputedStyle(testElement).color;
+            document.body.removeChild(testElement);
+            
+            log('dependencies', 'CSS Variables: ' + (computedColor !== 'var(--color-primary)' ? '✅ OK' : '❌ FAIL'));
+            
+            // Check if classes exist
+            log('dependencies', 'AIConfigModal class: ' + (typeof AIConfigModal !== 'undefined' ? '✅ Exists' : '❌ Missing'));
+            log('dependencies', 'ProcessingFeedback class: ' + (typeof ProcessingFeedback !== 'undefined' ? '✅ Exists' : '❌ Missing'));
+            log('dependencies', 'ResultsGallery class: ' + (typeof ResultsGallery !== 'undefined' ? '✅ Exists' : '❌ Missing'));
+            
+            // Check feather
+            log('dependencies', 'Feather Icons: ' + (typeof feather !== 'undefined' ? '✅ Loaded' : '❌ Missing'));
+            if (typeof feather !== 'undefined') {
+                log('dependencies', 'Feather.replace: ' + (typeof feather.replace === 'function' ? '✅ Function' : '❌ Not Function'));
+            }
+        }
+
+        function testSimpleModal() {
+            log('modal', 'Tentando criar AIConfigModal...');
+            
+            try {
+                if (typeof AIConfigModal === 'undefined') {
+                    log('modal', '❌ AIConfigModal não está definido');
+                    return;
+                }
+                
+                const modal = new AIConfigModal();
+                log('modal', '✅ AIConfigModal criado com sucesso');
+                
+                modal.show((config) => {
+                    log('modal', '✅ Callback recebido: ' + JSON.stringify(config));
+                });
+                
+                log('modal', '✅ Modal.show() chamado sem erro');
+                
+            } catch (error) {
+                log('modal', '❌ Erro: ' + error.message);
+                log('modal', '❌ Stack: ' + error.stack);
+            }
+        }
+
+        function createManualModal() {
+            log('modal', 'Modal manual já está no HTML');
+        }
+
+        function showManualModal() {
+            const modal = document.getElementById('manual-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                log('modal', '✅ Modal manual mostrado');
+            } else {
+                log('modal', '❌ Modal manual não encontrado');
+            }
+        }
+
+        function hideManualModal() {
+            const modal = document.getElementById('manual-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                log('modal', '✅ Modal manual escondido');
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            log('dependencies', 'DOM carregado');
+            setTimeout(() => {
+                checkDependencies();
+            }, 1000);
+        });
+    </script>
+
+    <!-- AI Components -->
+    <script src="public/components/AIConfigModal.js"></script>
+    <script src="public/components/ProcessingFeedback.js"></script>
+    <script src="public/components/ResultsGallery.js"></script>
+    
+    <!-- Feather Icons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.js"></script>
+</body>
+</html>

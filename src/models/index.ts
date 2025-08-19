@@ -19,7 +19,13 @@ export interface PSDLayerData {
 }
 
 export interface PSDExtractedData {
-  [layerName: string]: PSDLayerData;
+  layers: {
+    [layerName: string]: PSDLayerData;
+  };
+  dimensions: {
+    width: number;
+    height: number;
+  };
 }
 
 export interface ImageGenerationItem {
@@ -32,11 +38,14 @@ export interface ImageGenerationRequest {
 }
 
 export interface ImageGenerationResult {
-  index: number;
+  index?: number;
+  variationId?: number;
   success: boolean;
   outputPath?: string;
   message?: string;
   error?: string;
+  processingTime?: number;
+  fileSize?: number;
 }
 
 export interface ApiResponse<T = unknown> {
@@ -85,5 +94,35 @@ export interface AppConfig {
   logging: {
     level: string;
     filename: string;
+  };
+}
+
+// AI-specific interfaces
+export interface AIGenerationRequest {
+  campaign: 'vendas' | 'awareness' | 'evento';
+  audience: 'jovem' | 'executivo' | 'familia';
+  tone: 'urgencia' | 'elegancia' | 'divertido';
+  variations: number;
+}
+
+export interface AIVariationResult extends ImageGenerationResult {
+  variationId: number;
+  confidenceScore?: number;
+  reasoning?: string;
+  category?: 'high_performance' | 'medium_performance' | 'experimental';
+}
+
+export interface AIBatchResponse extends ApiResponse {
+  data: {
+    results: AIVariationResult[];
+    totalRequested: number;
+    totalGenerated: number;
+    successCount: number;
+    failureCount: number;
+    categories: {
+      high_performance: number;
+      medium_performance: number;
+      experimental: number;
+    };
   };
 }

@@ -26,9 +26,16 @@ class PSDGeneratorApp {
                 operation: null
             },
             reportsMetrics: {},
+            // Editor instance
+            cesdkInstance: null,
+            editorWrapper: null,
         };
 
         this.elements = {};
+        
+        // Make this instance globally available for CreativeEditor
+        window.psdApp = this;
+        
         this.init();
     }
 
@@ -164,9 +171,26 @@ class PSDGeneratorApp {
         this.elements.proceedToEditBtn = document.getElementById('proceed-to-edit');
         this.elements.selectedLayerProperties = document.getElementById('selected-layer-properties');
         this.elements.generateButton = document.getElementById('generate-button');
+        this.elements.aiGenerateBtn = document.getElementById('ai-generate-btn');
         this.elements.resultsContainer = document.getElementById('results-container');
         this.elements.generateMoreBtn = document.getElementById('generate-more');
+        this.elements.newPsdBtn = document.getElementById('new-psd');
         this.elements.downloadAllBtn = document.getElementById('download-all');
+        // Preview elements
+        this.elements.previewBtn = document.getElementById('preview-button');
+        this.elements.previewModal = document.getElementById('preview-modal');
+        this.elements.previewModalClose = document.getElementById('preview-modal-close');
+        this.elements.previewCanvas = document.getElementById('preview-canvas');
+        this.elements.previewLoading = document.getElementById('preview-loading');
+        this.elements.refreshPreviewBtn = document.getElementById('refresh-preview');
+        this.elements.closePreviewBtn = document.getElementById('close-preview');
+        // Advanced Editor elements
+        this.elements.editorBtn = document.getElementById('editor-button');
+        this.elements.editorModal = document.getElementById('editor-modal');
+        this.elements.editorModalClose = document.getElementById('editor-modal-close');
+        this.elements.editorLoading = document.getElementById('editor-loading');
+        this.elements.cesdkContainer = document.getElementById('cesdk-container');
+        this.elements.applyChangesBtn = document.getElementById('apply-changes');
         // Reports
         this.elements.reportsSection = document.getElementById('reports-section');
         this.elements.reportsTableContainer = document.getElementById('reports-table-container');
@@ -235,8 +259,31 @@ class PSDGeneratorApp {
         this.elements.analyzePsdBtn?.addEventListener('click', () => this.analyzePsd());
         this.elements.proceedToEditBtn?.addEventListener('click', () => this.proceedToEdit());
         this.elements.generateButton?.addEventListener('click', () => this.generateImages());
-        this.elements.generateMoreBtn?.addEventListener('click', () => this.showStep(1));
+        // Add AI Generation button listener
+        this.elements.aiGenerateBtn?.addEventListener('click', () => this.showAIConfiguration());
+        this.elements.generateMoreBtn?.addEventListener('click', () => this.showStep(3));
+        this.elements.newPsdBtn?.addEventListener('click', () => this.startNewProject());
         this.elements.downloadAllBtn?.addEventListener('click', () => this.downloadAllImages());
+        // Preview event listeners
+        this.elements.previewBtn?.addEventListener('click', () => this.openPreview());
+        this.elements.previewModalClose?.addEventListener('click', () => this.closePreview());
+        this.elements.refreshPreviewBtn?.addEventListener('click', () => this.refreshPreview());
+        this.elements.closePreviewBtn?.addEventListener('click', () => this.closePreview());
+        // Advanced Editor event listeners
+        this.elements.editorBtn?.addEventListener('click', () => this.openAdvancedEditor());
+        this.elements.editorModalClose?.addEventListener('click', () => this.closeAdvancedEditor());
+        this.elements.applyChangesBtn?.addEventListener('click', () => this.applyEditorChanges());
+        // Close modal when clicking outside
+        this.elements.previewModal?.addEventListener('click', (e) => {
+            if (e.target === this.elements.previewModal) {
+                this.closePreview();
+            }
+        });
+        this.elements.editorModal?.addEventListener('click', (e) => {
+            if (e.target === this.elements.editorModal) {
+                this.closeAdvancedEditor();
+            }
+        });
 
         // Quantity change events
         document.querySelectorAll('.quantity-btn').forEach(button => {
@@ -1213,7 +1260,8 @@ class PSDGeneratorApp {
      */
     getAuthHeaders() {
         const headers = {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'x-tenant': this.state.tenant
         };
         
         if (this.state.token) {
@@ -1238,10 +1286,11 @@ class PSDGeneratorApp {
 
         const requestOptions = { ...defaultOptions, ...options };
         
-        // For FormData, don't set Content-Type header
+        // For FormData, don't set Content-Type header but keep others
         if (options.body instanceof FormData) {
             delete requestOptions.headers['Content-Type'];
             requestOptions.headers['Authorization'] = `Bearer ${this.state.token}`;
+            requestOptions.headers['x-tenant'] = this.state.tenant;
         }
 
         try {
@@ -1386,6 +1435,412 @@ class PSDGeneratorApp {
         this.elements.uploadZone.classList.remove('hidden');
         this.elements.filePreview.classList.add('hidden');
         this.showToast('Arquivo removido.', 'info');
+    }
+
+    /**
+     * Start a new project - clears all data and goes to step 1
+     */
+    startNewProject() {
+        // Clear all state
+        this.state.uploadedFile = null;
+        this.state.psdLayers = {};
+        this.state.allImagesData = [];
+        this.state.currentImageIndex = 0;
+        this.state.selectedLayerName = null;
+        this.state.lastGeneratedResults = null;
+        this.state.cesdkInstance = null;
+        this.state.editorWrapper = null;
+        
+        // Reset form elements
+        this.elements.psdUpload.value = '';
+        this.elements.uploadZone.classList.remove('hidden');
+        this.elements.filePreview.classList.add('hidden');
+        this.elements.imageQuantity.value = '1';
+        
+        // Clear containers
+        this.elements.psdLayers.innerHTML = '';
+        this.elements.selectedLayerProperties.innerHTML = '';
+        this.elements.resultsContainer.innerHTML = '';
+        
+        // Go to step 1
+        this.showStep(1);
+        this.showToast('Novo projeto iniciado. Faça upload de um PSD.', 'info');
+    }
+
+    /**
+     * Open preview modal
+     */
+    async openPreview() {
+        if (!this.state.uploadedFile || this.state.allImagesData.length === 0) {
+            this.showToast('Configure primeiro as propriedades das imagens.', 'error');
+            return;
+        }
+
+        // Show modal
+        this.elements.previewModal.classList.add('show');
+        this.elements.previewLoading.style.display = 'flex';
+        this.elements.previewCanvas.style.display = 'none';
+        document.body.style.overflow = 'hidden';
+
+        // Generate preview
+        await this.generatePreview();
+    }
+
+    /**
+     * Close preview modal
+     */
+    closePreview() {
+        this.elements.previewModal.classList.remove('show');
+        document.body.style.overflow = '';
+    }
+
+    /**
+     * Refresh preview with current properties
+     */
+    async refreshPreview() {
+        this.elements.previewLoading.style.display = 'flex';
+        this.elements.previewCanvas.style.display = 'none';
+        await this.generatePreview();
+    }
+
+    /**
+     * Generate preview image using current modifications
+     */
+    async generatePreview() {
+        try {
+            const currentImageData = this.state.allImagesData[this.state.currentImageIndex];
+            
+            console.log('Generating preview with data:', currentImageData);
+
+            const formData = new FormData();
+            formData.append('psd-file', this.state.uploadedFile);
+            formData.append('items', JSON.stringify([{ data: currentImageData }]));
+            formData.append('outputPathBase', 'preview_');
+
+            const response = await this.makeAuthenticatedRequest('/api/v2/generate-images-batch', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (result.success && result.data?.results?.[0]?.success) {
+                const previewImageUrl = result.data.results[0].outputPath + '?t=' + Date.now();
+                
+                // Load image into canvas
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = this.elements.previewCanvas;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Set canvas size to match image
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    
+                    // Draw image
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Show canvas and hide loading
+                    this.elements.previewLoading.style.display = 'none';
+                    this.elements.previewCanvas.style.display = 'block';
+                };
+                
+                img.onerror = () => {
+                    this.showToast('Erro ao carregar preview.', 'error');
+                    this.elements.previewLoading.style.display = 'none';
+                };
+                
+                img.src = previewImageUrl;
+                
+            } else {
+                throw new Error(result.message || 'Erro ao gerar preview');
+            }
+        } catch (error) {
+            console.error('Erro ao gerar preview:', error);
+            this.showToast('Erro ao gerar preview. Tente novamente.', 'error');
+            this.elements.previewLoading.style.display = 'none';
+        }
+    }
+
+    /**
+     * Open advanced CreativeEditor modal
+     */
+    async openAdvancedEditor() {
+        if (!this.state.uploadedFile || this.state.allImagesData.length === 0) {
+            this.showToast('Configure primeiro as propriedades das imagens.', 'error');
+            return;
+        }
+
+        console.log('Opening Advanced Editor using ES6 modules...');
+
+        // Show modal
+        this.elements.editorModal.classList.add('show');
+        this.elements.editorLoading.style.display = 'flex';
+        this.elements.cesdkContainer.style.display = 'none';
+        document.body.style.overflow = 'hidden';
+
+        try {
+            // Initialize CreativeEditor if not already initialized
+            if (!this.state.cesdkInstance) {
+                await this.initializeCreativeEditor();
+            }
+
+            // Load current PSD with modifications
+            await this.loadPSDIntoEditor();
+
+            // Show editor and hide loading
+            this.elements.editorLoading.style.display = 'none';
+            this.elements.cesdkContainer.style.display = 'block';
+
+        } catch (error) {
+            console.error('Error opening advanced editor:', error);
+            this.showToast('Erro ao abrir editor avançado.', 'error');
+            this.closeAdvancedEditor();
+        }
+    }
+
+    /**
+     * Initialize CreativeEditor SDK using ES6 modules
+     */
+    async initializeCreativeEditor() {
+        try {
+            // Import CreativeEditor module
+            const { CreativeEditor, createConfig, createConfigure } = await import('./lib/CreativeEditor.js');
+            
+            // Create config (similar to useConfig hook)
+            const config = createConfig(() => ({
+                license: 'GoLCfXI3NJKzx27wMBOCHQSdQEj6Z5lpzq7ubQGrk6u-e6ymEsPzZ4tso5Dxe4vx',
+                userId: this.state.user?.id || 'anonymous',
+                baseURL: 'https://cdn.img.ly/packages/imgly/cesdk-js/1.57.1/assets',
+                // Include asset sources in config
+                assetSources: {
+                    'ly.img.google-fonts': true,
+                    'ly.img.typeface': true
+                },
+                locale: 'en',
+                theme: 'light',
+                role: 'Creator',
+                // Force browser compatibility
+                logger: (level, message) => {
+                    if (message.includes('browser') || message.includes('version')) {
+                        console.log('CE.SDK Browser Check:', level, message);
+                    }
+                },
+                // Override browser detection
+                presets: {
+                    // Skip browser compatibility warnings
+                    skipBrowserCheck: true
+                },
+                ui: {
+                    elements: {
+                        panels: { 
+                            settings: true 
+                        },
+                        navigation: {
+                            action: {
+                                export: {
+                                    show: true,
+                                    format: ['image/png']
+                                }
+                            }
+                        }
+                    }
+                },
+                callbacks: {
+                    onUpload: 'local',
+                    onExport: 'download'
+                }
+            }));
+
+            // Create configure function (similar to useConfigure hook)
+            const configure = createConfigure(async (instance) => {
+                try {
+                    // Add asset sources first
+                    await instance.addDefaultAssetSources();
+                    await instance.addDemoAssetSources({ sceneMode: 'Design' });
+                    
+                    // Font sources will be added later when loading PSD
+                    console.log('Font sources will be configured during PSD loading');
+                    
+                    console.log('CreativeEditor configured successfully');
+                } catch (error) {
+                    console.error('Error in configure function:', error);
+                }
+            });
+
+            console.log('Initializing CreativeEditor with ES6 modules...');
+
+            // Create and initialize CreativeEditor
+            const editor = new CreativeEditor(this.elements.cesdkContainer, config, configure);
+            this.state.cesdkInstance = await editor.init();
+            
+            // Store editor reference for PSD loading
+            this.state.editorWrapper = editor;
+
+            console.log('CreativeEditor initialized successfully using ES6 modules');
+
+        } catch (error) {
+            console.error('Error initializing CreativeEditor with ES6 modules:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Load PSD into the editor with current modifications
+     */
+    async loadPSDIntoEditor() {
+        try {
+            if (!this.state.uploadedFile) {
+                throw new Error('No PSD file uploaded');
+            }
+
+            if (!this.state.editorWrapper) {
+                throw new Error('Editor wrapper not available');
+            }
+
+            console.log('Loading PSD into editor:', this.state.uploadedFile.name);
+
+            // Convert File to ArrayBuffer for CE.SDK
+            const arrayBuffer = await this.state.uploadedFile.arrayBuffer();
+            
+            // Try the dedicated PSD loading method first
+            try {
+                await this.state.editorWrapper.loadPSD(arrayBuffer);
+            } catch (psdError) {
+                if (psdError.message === 'PSD_FONT_ERROR') {
+                    console.log('PSD Parser failed due to fonts, trying backend fallback...');
+                    
+                    // Get current modifications to apply them in the backend
+                    const currentImageData = this.state.allImagesData && this.state.allImagesData.length > 0 
+                        ? this.state.allImagesData[this.state.currentImageIndex] 
+                        : {};
+                    
+                    // Use backend fallback
+                    await this.state.editorWrapper.loadPSDViaBackend(this.state.uploadedFile, currentImageData);
+                    
+                    console.log('Backend fallback successful');
+                } else {
+                    throw psdError; // Re-throw other errors
+                }
+            }
+            
+            console.log('PSD loaded successfully into editor');
+            
+            // Apply current modifications if any
+            await this.applyCurrentModificationsToEditor();
+            
+            this.showToast('PSD carregado no editor! Agora você pode fazer edições avançadas.', 'success');
+            
+        } catch (error) {
+            console.error('Error loading PSD into editor:', error);
+            
+            // Fallback to creating a design scene
+            console.log('Falling back to design scene...');
+            await this.state.cesdkInstance.createDesignScene();
+            this.showToast('Editor carregado (modo básico). PSD não pôde ser importado diretamente.', 'warning');
+        }
+    }
+
+    /**
+     * Apply current modifications to the editor
+     */
+    async applyCurrentModificationsToEditor() {
+        try {
+            if (!this.state.allImagesData || this.state.allImagesData.length === 0) {
+                console.log('No modifications to apply');
+                return;
+            }
+
+            const currentImageData = this.state.allImagesData[this.state.currentImageIndex];
+            console.log('Applying modifications to editor:', currentImageData);
+
+            // Get the correct instance reference
+            const editorInstance = this.state.editorWrapper.instance;
+            if (!editorInstance) {
+                console.log('Editor instance not available');
+                return;
+            }
+
+            // Get engine and block API
+            const engine = editorInstance.engine || editorInstance;
+            const blockAPI = engine.block;
+            
+            if (!blockAPI || !blockAPI.findAll) {
+                console.log('Block API not available or findAll not supported');
+                return;
+            }
+
+            // Find all text blocks in the scene
+            const allBlocks = blockAPI.findAll();
+            
+            for (const blockId of allBlocks) {
+                const blockType = blockAPI.getType(blockId);
+                
+                if (blockType.includes('text')) {
+                    const blockName = blockAPI.getName(blockId);
+                    console.log(`Found text block: ${blockName}`);
+                    
+                    // Apply modifications if they exist for this block
+                    if (currentImageData[blockName]) {
+                        const modifications = currentImageData[blockName];
+                        
+                        // Apply text content changes
+                        if (modifications['text/text'] !== undefined) {
+                            blockAPI.setString(blockId, 'text/text', modifications['text/text']);
+                            console.log(`Applied text change to ${blockName}: ${modifications['text/text']}`);
+                        }
+                        
+                        // Apply color changes
+                        if (modifications.fill && typeof modifications.fill === 'object' && 'r' in modifications.fill) {
+                            const fillBlock = blockAPI.getFill(blockId);
+                            if (fillBlock) {
+                                const colorValue = {
+                                    r: modifications.fill.r,
+                                    g: modifications.fill.g,
+                                    b: modifications.fill.b,
+                                    a: modifications.fill.a || 1.0
+                                };
+                                blockAPI.setColor(fillBlock, 'fill/color/value', colorValue);
+                                console.log(`Applied color change to ${blockName}:`, colorValue);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            console.log('Modifications applied to editor successfully');
+            
+        } catch (error) {
+            console.error('Error applying modifications to editor:', error);
+        }
+    }
+
+    /**
+     * Close advanced editor modal
+     */
+    closeAdvancedEditor() {
+        this.elements.editorModal.classList.remove('show');
+        document.body.style.overflow = '';
+    }
+
+    /**
+     * Apply changes from editor back to the application
+     */
+    async applyEditorChanges() {
+        if (!this.state.cesdkInstance) {
+            this.showToast('Editor não está carregado.', 'error');
+            return;
+        }
+
+        try {
+            // TODO: Extract changes from editor and apply to current image data
+            this.showToast('Mudanças aplicadas! (Funcionalidade em desenvolvimento)', 'info');
+            this.closeAdvancedEditor();
+            
+        } catch (error) {
+            console.error('Error applying editor changes:', error);
+            this.showToast('Erro ao aplicar mudanças.', 'error');
+        }
     }
 
     /**
@@ -2006,6 +2461,176 @@ class PSDGeneratorApp {
         const sizes = ['Bytes', 'KB', 'MB', 'GB'];
         const i = Math.floor(Math.log(bytes) / Math.log(k));
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    /* ========================================================================
+       AI-Powered Generation Methods
+       ======================================================================== */
+
+    /**
+     * Initialize AI components
+     */
+    initAIComponents() {
+        try {
+            // Initialize AI components if not already done
+            if (!window.aiConfigModal) {
+                console.log('Inicializando AIConfigModal...');
+                // Try safe version first if regular version fails
+                if (typeof AIConfigModal !== 'undefined') {
+                    window.aiConfigModal = new AIConfigModal();
+                } else if (typeof AIConfigModalSafe !== 'undefined') {
+                    window.aiConfigModal = new AIConfigModalSafe();
+                    console.log('Usando versão segura do AIConfigModal');
+                }
+            }
+            if (!window.processingFeedback) {
+                console.log('Inicializando ProcessingFeedback...');
+                window.processingFeedback = new ProcessingFeedback();
+            }
+            if (!window.resultsGallery) {
+                console.log('Inicializando ResultsGallery...');
+                window.resultsGallery = new ResultsGallery();
+            }
+            console.log('✅ Componentes AI inicializados com sucesso');
+        } catch (error) {
+            console.error('❌ Erro ao inicializar componentes AI:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Show AI Configuration Modal
+     */
+    showAIConfiguration() {
+        if (!this.state.uploadedFile) {
+            this.showToast('Por favor, faça upload de um arquivo PSD primeiro.', 'error');
+            return;
+        }
+
+        // Check if required classes are available
+        if (typeof AIConfigModal === 'undefined' && typeof AIConfigModalSafe === 'undefined') {
+            this.showToast('Componentes AI não carregados. Recarregue a página.', 'error');
+            console.error('AIConfigModal não está definido');
+            return;
+        }
+
+        try {
+            this.initAIComponents();
+            
+            window.aiConfigModal.show((config) => {
+                this.handleAIGeneration(config);
+            });
+        } catch (error) {
+            console.error('Erro ao mostrar configuração AI:', error);
+            this.showToast('Erro ao abrir configuração AI. Verifique o console.', 'error');
+        }
+    }
+
+    /**
+     * Handle AI-powered generation
+     */
+    async handleAIGeneration(config) {
+        console.log('Iniciando geração com IA:', config);
+        
+        this.initAIComponents();
+        
+        // Show processing feedback
+        window.processingFeedback.show({
+            variations: config.variations,
+            campaign: config.campaign,
+            audience: config.audience,
+            tone: config.tone
+        });
+
+        // Set cancel callback
+        window.processingFeedback.setOnCancel(() => {
+            this.showToast('Processamento cancelado pelo usuário', 'warning');
+        });
+
+        try {
+            // Step 1: Start PSD analysis
+            window.processingFeedback.startStep(1);
+            await this.delay(1000); // Simulate processing time
+            
+            // Step 2: AI Strategy generation
+            window.processingFeedback.completeStep(1);
+            window.processingFeedback.startStep(2);
+            await this.delay(2000); // Simulate AI processing
+            
+            // Step 3: Start rendering
+            window.processingFeedback.completeStep(2);
+            window.processingFeedback.startStep(3);
+            
+            // Make actual API call
+            const results = await this.callAIGenerationAPI(config);
+            
+            // Simulate progress updates during rendering
+            for (let i = 1; i <= config.variations; i++) {
+                window.processingFeedback.updateProgress(i, config.variations, `Variação ${i}`);
+                await this.delay(200); // Small delay for visual feedback
+            }
+            
+            // Step 4: Finalizing
+            window.processingFeedback.completeStep(3);
+            window.processingFeedback.startStep(4);
+            await this.delay(1000);
+            
+            // Complete processing
+            window.processingFeedback.completeStep(4);
+            window.processingFeedback.complete();
+            
+            // Show results
+            await this.delay(500);
+            window.resultsGallery.show(results);
+            
+            this.showToast(`🎉 IA gerou ${results.length} variações otimizadas!`, 'success');
+            
+        } catch (error) {
+            console.error('Erro na geração com IA:', error);
+            window.processingFeedback.errorStep(window.processingFeedback.currentStep, error.message);
+            
+            setTimeout(() => {
+                window.processingFeedback.hide();
+                this.showToast('Erro na geração com IA. Tente novamente.', 'error');
+            }, 2000);
+        }
+    }
+
+    /**
+     * Call AI Generation API
+     */
+    async callAIGenerationAPI(config) {
+        const formData = new FormData();
+        formData.append('psd-file', this.state.uploadedFile);
+        formData.append('campaign', config.campaign);
+        formData.append('audience', config.audience);
+        formData.append('tone', config.tone);
+        formData.append('variations', config.variations.toString());
+        formData.append('outputPathBase', 'ai_variation_');
+
+        const response = await this.makeAuthenticatedRequest('/api/v2/ai-generate-variations', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.message || 'Erro na geração com IA');
+        }
+
+        if (!result.data?.results || !Array.isArray(result.data.results)) {
+            throw new Error('Resposta inválida da API');
+        }
+
+        return result.data.results;
+    }
+
+    /**
+     * Utility delay function
+     */
+    delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
     }
 }
 

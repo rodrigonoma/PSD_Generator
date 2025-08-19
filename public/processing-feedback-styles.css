@@ -1,0 +1,455 @@
+/* ============================================================================
+   Processing Feedback Modal
+   ========================================================================== */
+
+.processing-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.processing-modal.hidden {
+  display: none;
+}
+
+.processing-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(6px);
+}
+
+.processing-content {
+  position: relative;
+  background: var(--bg-primary);
+  border-radius: 20px;
+  box-shadow: var(--shadow-2xl);
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: processingSlideIn 0.4s ease-out;
+}
+
+@keyframes processingSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.processing-header {
+  text-align: center;
+  padding: 40px 32px 32px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.processing-logo {
+  width: 60px;
+  height: 60px;
+  background: var(--color-primary);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+  animation: pulse 2s infinite;
+}
+
+.processing-logo svg {
+  width: 30px;
+  height: 30px;
+  color: white;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+.processing-header h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.processing-header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+/* Progress Overview */
+.processing-progress {
+  padding: 32px 32px 24px;
+  background: var(--bg-secondary);
+}
+
+.progress-bar-container {
+  position: relative;
+  margin-bottom: 24px;
+}
+
+.progress-bar {
+  height: 8px;
+  background: var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-light));
+  border-radius: 4px;
+  transition: width 0.5s ease;
+  position: relative;
+}
+
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  animation: progressShimmer 2s infinite;
+}
+
+@keyframes progressShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.progress-percentage {
+  position: absolute;
+  top: -24px;
+  right: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.processing-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.stat-item {
+  text-align: center;
+}
+
+.stat-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Processing Steps */
+.processing-steps {
+  padding: 0 32px;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border-color);
+  transition: all 0.3s ease;
+}
+
+.step:last-child {
+  border-bottom: none;
+}
+
+.step.pending {
+  opacity: 0.5;
+}
+
+.step.processing {
+  opacity: 1;
+  background: linear-gradient(90deg, transparent, var(--bg-accent), transparent);
+}
+
+.step.completed {
+  opacity: 0.8;
+}
+
+.step.error {
+  opacity: 1;
+  background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.1), transparent);
+}
+
+.step-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
+  transition: all 0.3s ease;
+}
+
+.step.processing .step-icon {
+  border-color: var(--color-primary);
+  background: var(--bg-accent);
+}
+
+.step.completed .step-icon {
+  border-color: var(--color-success);
+  background: var(--color-success);
+}
+
+.step.error .step-icon {
+  border-color: var(--color-error);
+  background: var(--color-error);
+}
+
+.step-icon svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+
+.step.processing .step-icon svg {
+  color: var(--color-primary);
+}
+
+.step.completed .step-icon svg,
+.step.error .step-icon svg {
+  color: white;
+}
+
+.step-spinner {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  border: 2px solid transparent;
+  border-top: 2px solid var(--color-primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.step-content {
+  flex: 1;
+}
+
+.step-content h4 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.step-content p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.step-details {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  border-left: 3px solid var(--color-primary);
+}
+
+.detail-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.render-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.render-queue,
+.render-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.queue-text,
+.current-text {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.queue-count,
+.current-item {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.step-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.step-status svg {
+  width: 16px;
+  height: 16px;
+}
+
+.text-success {
+  color: var(--color-success);
+}
+
+.text-error {
+  color: var(--color-error);
+}
+
+/* AI Insights */
+.processing-insights {
+  padding: 24px 32px;
+  background: var(--bg-accent);
+  border-top: 1px solid var(--border-color);
+}
+
+.processing-insights h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.insights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.insight-item {
+  padding: 12px 16px;
+  background: var(--bg-primary);
+  border-radius: 8px;
+  border-left: 3px solid var(--color-primary);
+  font-size: 14px;
+  color: var(--text-primary);
+  opacity: 0;
+  transform: translateX(-20px);
+  transition: all 0.3s ease;
+}
+
+.insight-item.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Actions */
+.processing-actions {
+  padding: 24px 32px;
+  display: flex;
+  justify-content: center;
+}
+
+.processing-cancel-btn {
+  background: none;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.processing-cancel-btn:hover {
+  border-color: var(--color-error);
+  color: var(--color-error);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.processing-cancel-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .processing-content {
+    margin: 10px;
+    max-height: 95vh;
+  }
+  
+  .processing-header {
+    padding: 32px 20px 24px;
+  }
+  
+  .processing-progress {
+    padding: 24px 20px 20px;
+  }
+  
+  .processing-steps {
+    padding: 0 20px;
+  }
+  
+  .processing-insights {
+    padding: 20px;
+  }
+  
+  .processing-actions {
+    padding: 20px;
+  }
+  
+  .processing-stats {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    text-align: left;
+  }
+  
+  .stat-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .stat-label {
+    margin-bottom: 0;
+  }
+}

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste AI Frontend Components</title>
+    <link rel="stylesheet" href="public/style.css">
+    <link rel="stylesheet" href="public/ai-modal-styles.css">
+    <link rel="stylesheet" href="public/processing-feedback-styles.css">
+    <link rel="stylesheet" href="public/results-gallery-styles.css">
+    <style>
+        body {
+            padding: 40px;
+            background: var(--bg-secondary);
+        }
+        .test-section {
+            background: var(--bg-primary);
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border-color);
+        }
+        .test-btn {
+            padding: 12px 24px;
+            background: var(--color-primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .test-btn:hover {
+            background: var(--color-primary-dark);
+            transform: translateY(-1px);
+        }
+        .test-btn.secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Teste dos Componentes de IA</h1>
+    
+    <div class="test-section">
+        <h2>1. AI Configuration Modal</h2>
+        <p>Teste do modal de configuração da IA com opções de campanha, audiência e tom.</p>
+        <button class="test-btn" onclick="testAIModal()">
+            <i data-feather="settings"></i>
+            Testar Modal de Configuração
+        </button>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Processing Feedback</h2>
+        <p>Teste do feedback de processamento com 4 etapas e insights da IA.</p>
+        <button class="test-btn" onclick="testProcessingFeedback()">
+            <i data-feather="loader"></i>
+            Testar Feedback de Processamento
+        </button>
+        <button class="test-btn secondary" onclick="stopProcessing()">
+            <i data-feather="square"></i>
+            Parar Processamento
+        </button>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Results Gallery</h2>
+        <p>Teste da galeria de resultados com scores de IA e categorização.</p>
+        <button class="test-btn" onclick="testResultsGallery()">
+            <i data-feather="grid"></i>
+            Testar Galeria de Resultados
+        </button>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Fluxo Completo</h2>
+        <p>Teste do fluxo completo: Configuração → Processamento → Resultados</p>
+        <button class="test-btn" onclick="testCompleteFlow()">
+            <i data-feather="play"></i>
+            Testar Fluxo Completo
+        </button>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.js"></script>
+    <script src="public/components/AIConfigModal.js"></script>
+    <script src="public/components/ProcessingFeedback.js"></script>
+    <script src="public/components/ResultsGallery.js"></script>
+
+    <script>
+        // Initialize components
+        let aiModal, processingFeedback, resultsGallery;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize feather icons
+            feather.replace();
+            
+            // Initialize components
+            aiModal = new AIConfigModal();
+            processingFeedback = new ProcessingFeedback();
+            resultsGallery = new ResultsGallery();
+            
+            console.log('✅ Componentes inicializados:', { aiModal, processingFeedback, resultsGallery });
+        });
+
+        // Test AI Modal
+        function testAIModal() {
+            aiModal.show((config) => {
+                console.log('✅ Configuração da IA:', config);
+                alert(`Configuração recebida:\\n\\nCampanha: ${config.campaign}\\nAudiência: ${config.audience}\\nTom: ${config.tone}\\nVariações: ${config.variations}`);
+            });
+        }
+
+        // Test Processing Feedback
+        function testProcessingFeedback() {
+            processingFeedback.show({
+                variations: 15,
+                campaign: 'vendas',
+                audience: 'jovem',
+                tone: 'urgencia'
+            });
+
+            // Simulate processing steps
+            setTimeout(() => {
+                processingFeedback.completeStep(1);
+            }, 2000);
+
+            setTimeout(() => {
+                processingFeedback.completeStep(2);
+            }, 4000);
+
+            setTimeout(() => {
+                processingFeedback.completeStep(3);
+                // Simulate progress updates
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress++;
+                    processingFeedback.updateProgress(progress, 15, `Variação ${progress}`);
+                    if (progress >= 15) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            processingFeedback.completeStep(4);
+                            processingFeedback.complete();
+                        }, 1000);
+                    }
+                }, 200);
+            }, 6000);
+        }
+
+        function stopProcessing() {
+            processingFeedback.hide();
+        }
+
+        // Test Results Gallery
+        function testResultsGallery() {
+            const mockResults = [
+                {
+                    variationId: 1,
+                    outputPath: 'https://via.placeholder.com/400x400/A6D05F/ffffff?text=Variação+1',
+                    success: true,
+                    confidenceScore: 95,
+                    reasoning: 'Cores vibrantes otimizadas para conversão máxima. Contraste ideal para urgência.',
+                    category: 'high_performance'
+                },
+                {
+                    variationId: 2,
+                    outputPath: 'https://via.placeholder.com/400x400/f59e0b/ffffff?text=Variação+2',
+                    success: true,
+                    confidenceScore: 87,
+                    reasoning: 'Design equilibrado com apelo visual forte. Elementos bem posicionados.',
+                    category: 'medium_performance'
+                },
+                {
+                    variationId: 3,
+                    outputPath: 'https://via.placeholder.com/400x400/3b82f6/ffffff?text=Variação+3',
+                    success: true,
+                    confidenceScore: 72,
+                    reasoning: 'Abordagem experimental com elementos inovadores. Pode gerar insights valiosos.',
+                    category: 'experimental'
+                },
+                {
+                    variationId: 4,
+                    outputPath: 'https://via.placeholder.com/400x400/10b981/ffffff?text=Variação+4',
+                    success: true,
+                    confidenceScore: 91,
+                    reasoning: 'Estratégia focada em confiança e credibilidade. Paleta premium aplicada.',
+                    category: 'high_performance'
+                },
+                {
+                    variationId: 5,
+                    outputPath: 'https://via.placeholder.com/400x400/8b5cf6/ffffff?text=Variação+5',
+                    success: true,
+                    confidenceScore: 78,
+                    reasoning: 'Design criativo com elementos únicos. Boa para diferenciação.',
+                    category: 'experimental'
+                }
+            ];
+
+            resultsGallery.show(mockResults);
+        }
+
+        // Test Complete Flow
+        function testCompleteFlow() {
+            aiModal.show((config) => {
+                console.log('🚀 Iniciando fluxo completo com:', config);
+                
+                // Show processing
+                processingFeedback.show(config);
+                
+                // Simulate complete flow
+                setTimeout(() => processingFeedback.completeStep(1), 1500);
+                setTimeout(() => processingFeedback.completeStep(2), 3000);
+                setTimeout(() => {
+                    processingFeedback.completeStep(3);
+                    // Simulate rendering progress
+                    let progress = 0;
+                    const interval = setInterval(() => {
+                        progress++;
+                        processingFeedback.updateProgress(progress, config.variations, `Variação ${progress}`);
+                        if (progress >= config.variations) {
+                            clearInterval(interval);
+                            setTimeout(() => {
+                                processingFeedback.completeStep(4);
+                                processingFeedback.complete();
+                                
+                                // Show results after processing
+                                setTimeout(() => {
+                                    const mockResults = Array.from({length: config.variations}, (_, i) => ({
+                                        variationId: i + 1,
+                                        outputPath: `https://via.placeholder.com/400x400/${['A6D05F', 'f59e0b', '3b82f6'][i % 3]}/ffffff?text=Variação+${i+1}`,
+                                        success: true,
+                                        confidenceScore: Math.floor(Math.random() * 30) + 70,
+                                        reasoning: [
+                                            'Cores otimizadas para máximo impacto visual e conversão.',
+                                            'Design equilibrado com elementos estratégicos bem posicionados.',
+                                            'Abordagem experimental com potencial para insights valiosos.'
+                                        ][i % 3],
+                                        category: ['high_performance', 'medium_performance', 'experimental'][i % 3]
+                                    }));
+                                    
+                                    resultsGallery.show(mockResults);
+                                }, 500);
+                            }, 1000);
+                        }
+                    }, 150);
+                }, 4500);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -5,7 +5,8 @@ import { PSDService } from '../services/PSDService';
 import { UsageTrackingService } from '../services/UsageTrackingService';
 import config from '../config';
 import logger from '../utils/logger';
-import { ApiResponse, BatchGenerationResponse, ImageGenerationRequest, ImageGenerationResult } from '../models';
+import { ApiResponse, BatchGenerationResponse, ImageGenerationRequest, ImageGenerationResult, AIGenerationRequest, AIBatchResponse, AIVariationResult } from '../models';
+import AIService, { UserIntent } from '../services/AIService';
 
 export class PSDController {
   private psdService: PSDService;
@@ -414,4 +415,323 @@ export class PSDController {
       res.status(500).json(response);
     }
   };
+
+  /**
+   * Generate AI-powered image variations
+   */
+  generateAIVariations = async (req: Request, res: Response): Promise<void> => {
+    const startTime = Date.now();
+    const userId = req.user?.userId || 'anonymous';
+    
+    try {
+      // Validate file upload
+      if (!req.file) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'No PSD file provided',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(400).json(response);
+        return;
+      }
+
+      // Parse AI generation request from body
+      const { campaign, audience, tone, variations } = req.body as AIGenerationRequest;
+
+      // Validate AI parameters
+      if (!campaign || !audience || !tone || !variations) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Missing AI parameters: campaign, audience, tone, and variations are required',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(400).json(response);
+        return;
+      }
+
+      // Validate parameter values
+      const validCampaigns = ['vendas', 'awareness', 'evento'];
+      const validAudiences = ['jovem', 'executivo', 'familia'];
+      const validTones = ['urgencia', 'elegancia', 'divertido'];
+
+      if (!validCampaigns.includes(campaign)) {
+        const response: ApiResponse = {
+          success: false,
+          message: `Invalid campaign. Must be one of: ${validCampaigns.join(', ')}`,
+          timestamp: new Date().toISOString(),
+        };
+        res.status(400).json(response);
+        return;
+      }
+
+      if (!validAudiences.includes(audience)) {
+        const response: ApiResponse = {
+          success: false,
+          message: `Invalid audience. Must be one of: ${validAudiences.join(', ')}`,
+          timestamp: new Date().toISOString(),
+        };
+        res.status(400).json(response);
+        return;
+      }
+
+      if (!validTones.includes(tone)) {
+        const response: ApiResponse = {
+          success: false,
+          message: `Invalid tone. Must be one of: ${validTones.join(', ')}`,
+          timestamp: new Date().toISOString(),
+        };
+        res.status(400).json(response);
+        return;
+      }
+
+      const numVariations = parseInt(variations.toString());
+      if (isNaN(numVariations) || numVariations < 1 || numVariations > 50) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'Variations must be a number between 1 and 50',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(400).json(response);
+        return;
+      }
+
+      logger.info(`Starting AI-powered generation for ${req.file.originalname}`, {
+        userId,
+        fileName: req.file.originalname,
+        campaign,
+        audience,
+        tone,
+        variations: numVariations
+      });
+
+      // Check AI service availability
+      const aiAvailable = await AIService.isAvailable();
+      if (!aiAvailable) {
+        // Development mode: create mock response
+        if (process.env.NODE_ENV === 'development') {
+          logger.info('AI service not available, using mock data for development');
+          const mockResults = this.generateMockAIResults(numVariations);
+          
+          const response: AIBatchResponse = {
+            success: true,
+            data: {
+              results: mockResults,
+              totalRequested: numVariations,
+              totalGenerated: mockResults.length,
+              successCount: mockResults.length,
+              failureCount: 0,
+              categories: {
+                high_performance: Math.ceil(numVariations * 0.4),
+                medium_performance: Math.ceil(numVariations * 0.4),
+                experimental: numVariations - Math.ceil(numVariations * 0.4) - Math.ceil(numVariations * 0.4)
+              }
+            },
+            message: `Successfully generated ${mockResults.length} AI-optimized variations (MOCK MODE)`,
+            timestamp: new Date().toISOString(),
+          };
+
+          res.status(200).json(response);
+          return;
+        }
+        
+        const response: ApiResponse = {
+          success: false,
+          message: 'AI service is not available. Please configure OpenAI API key.',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(503).json(response);
+        return;
+      }
+
+      // Step 1: Extract PSD data using CE.SDK
+      logger.info('Step 1: Extracting PSD data...');
+      const extractedData = await this.psdService.extractPSDData(req.file.buffer);
+      
+      // Step 2: Convert to AI-friendly format
+      logger.info('Step 2: Converting to AI format...');
+      const aiAnalysis = this.psdService.convertToAIAnalysis(extractedData);
+
+      // Step 3: Generate AI variations
+      logger.info('Step 3: Generating AI variations...');
+      const userIntent: UserIntent = { campaign, audience, tone, variations: numVariations };
+      const aiVariations = await AIService.generateVariations(aiAnalysis, userIntent);
+
+      if (aiVariations.length === 0) {
+        const response: ApiResponse = {
+          success: false,
+          message: 'AI failed to generate variations',
+          timestamp: new Date().toISOString(),
+        };
+        res.status(500).json(response);
+        return;
+      }
+
+      // Step 4: Generate images using native AI Image-to-Image
+      logger.info(`Step 4: Generating ${numVariations} images with native AI...`);
+      const outputPathBase = req.body.outputPathBase || 'ai_variation';
+      
+      // Use native AI Image-to-Image instead of property modifications
+      const generationResults = await this.psdService.generateAIImageVariations(
+        req.file.buffer,
+        userIntent,
+        numVariations,
+        outputPathBase
+      );
+
+      // Step 5: Combine AI metadata with generation results
+      const finalResults: AIVariationResult[] = generationResults.map(result => {
+        const aiVariation = aiVariations.find(v => v.variationId === result.variationId);
+        return {
+          ...result,
+          variationId: result.variationId || 0,
+          confidenceScore: aiVariation?.confidenceScore || 0,
+          reasoning: aiVariation?.reasoning || '',
+          category: aiVariation?.category || 'experimental',
+          processingTime: Date.now() - startTime
+        };
+      });
+
+      // Calculate categories
+      const categories = {
+        high_performance: finalResults.filter(r => r.category === 'high_performance').length,
+        medium_performance: finalResults.filter(r => r.category === 'medium_performance').length,
+        experimental: finalResults.filter(r => r.category === 'experimental').length
+      };
+
+      const totalProcessingTime = Date.now() - startTime;
+
+      // Log usage for AI generation
+      if (req.user && req.tenantDb) {
+        const usageService = UsageTrackingService.withTenantDb(req.tenantDb);
+        await usageService.logUsage({
+          userId,
+          operation: 'generateAIVariations',
+          cesdkCalls: finalResults.filter(r => r.success).length,
+          processingTime: totalProcessingTime,
+          success: finalResults.some(r => r.success),
+          metadata: {
+            campaign,
+            audience,
+            tone,
+            requestedVariations: numVariations,
+            generatedVariations: finalResults.length,
+            successfulVariations: finalResults.filter(r => r.success).length,
+            aiScoreAverage: finalResults.reduce((sum, r) => sum + (r.confidenceScore || 0), 0) / finalResults.length
+          }
+        });
+      }
+
+      logger.info('AI-powered generation completed', {
+        userId,
+        total: finalResults.length,
+        successful: finalResults.filter(r => r.success).length,
+        failed: finalResults.filter(r => !r.success).length,
+        processingTime: totalProcessingTime,
+        categories
+      });
+
+      const response: AIBatchResponse = {
+        success: true,
+        data: {
+          results: finalResults,
+          totalRequested: numVariations,
+          totalGenerated: finalResults.length,
+          successCount: finalResults.filter(r => r.success).length,
+          failureCount: finalResults.filter(r => !r.success).length,
+          categories
+        },
+        message: `Successfully generated ${finalResults.filter(r => r.success).length} AI-optimized variations`,
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(200).json(response);
+
+    } catch (error) {
+      const totalProcessingTime = Date.now() - startTime;
+      
+      logger.error('Error in generateAIVariations:', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        userId,
+        processingTime: totalProcessingTime
+      });
+
+      // Log failed usage
+      if (req.user && req.tenantDb) {
+        try {
+          const usageService = UsageTrackingService.withTenantDb(req.tenantDb);
+          await usageService.logUsage({
+            userId,
+            operation: 'generateAIVariations',
+            cesdkCalls: 0,
+            processingTime: totalProcessingTime,
+            success: false,
+            metadata: {
+              error: error instanceof Error ? error.message : 'Unknown error'
+            }
+          });
+        } catch (usageError) {
+          logger.error('Failed to log failed usage:', usageError);
+        }
+      }
+      
+      const response: ApiResponse = {
+        success: false,
+        message: 'Failed to generate AI variations',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp: new Date().toISOString(),
+      };
+
+      res.status(500).json(response);
+    }
+  };
+
+  /**
+   * Generate mock AI results for development/testing
+   */
+  private generateMockAIResults(numVariations: number): AIVariationResult[] {
+    const categories = ['high_performance', 'medium_performance', 'experimental'] as const;
+    const reasonings = [
+      'Cores otimizadas para máximo impacto visual e conversão baseada em psicologia das cores.',
+      'Design equilibrado com elementos estratégicos bem posicionados para engajamento.',
+      'Abordagem experimental com potencial para insights valiosos e diferenciação.',
+      'Contraste aprimorado para melhor legibilidade e destaque dos elementos principais.',
+      'Hierarquia visual reorganizada para guiar o olhar do usuário de forma estratégica.',
+      'Paleta de cores ajustada para criar confiança e credibilidade com o público-alvo.',
+      'Elementos visuais otimizados para gerar urgência e incentivar ação imediata.',
+      'Layout balanceado para maximizar a percepção de valor e qualidade premium.',
+      'Composição criativa que explora novas formas de comunicar a mensagem central.',
+      'Estratégia visual focada em criar conexão emocional com a audiência específica.'
+    ];
+
+    return Array.from({ length: numVariations }, (_, index) => {
+      const category = categories[index % 3];
+      const baseScore = category === 'high_performance' ? 85 : 
+                       category === 'medium_performance' ? 70 : 55;
+      const variation = Math.floor(Math.random() * 15);
+      
+      return {
+        variationId: index + 1,
+        outputPath: `https://via.placeholder.com/400x400/${this.getCategoryColor(category)}/ffffff?text=AI+Variação+${index + 1}`,
+        success: true,
+        confidenceScore: baseScore + variation,
+        reasoning: reasonings[index % reasonings.length] || 'AI-optimized variation',
+        category: category,
+        processingTime: Date.now(),
+        changes: {
+          colors: `Palette optimized for ${category}`,
+          layout: 'Strategic positioning applied',
+          typography: 'Font weights adjusted for impact'
+        }
+      };
+    });
+  }
+
+  private getCategoryColor(category: string): string {
+    const colors: Record<string, string> = {
+      high_performance: 'A6D05F',
+      medium_performance: 'f59e0b', 
+      experimental: '3b82f6'
+    };
+    return colors[category] || 'A6D05F';
+  }
 }

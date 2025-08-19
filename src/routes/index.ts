@@ -44,6 +44,13 @@ router.post(
   psdController.generateImagesBatch
 );
 
+router.post(
+  '/api/v2/ai-generate-variations',
+  authenticateToken,
+  uploadMiddleware.single('psd-file'),
+  psdController.generateAIVariations
+);
+
 // Legacy API routes (for backward compatibility) - Com autenticação opcional
 router.post(
   '/extract-psd-data',

@@ -1,0 +1,35 @@
+info: Step 2: Converting to AI format... {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:08.837Z"}
+info: Step 3: Generating AI variations... {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:08.839Z"}
+info: Starting AI variation generation {"audience":"jovem","campaign":"vendas","graphicLayers":8,"service":"business-performance-studio","textLayers":7,"timestamp":"2025-08-19T11:31:08.841Z","tone":"urgencia","variations":3}
+info: AI variations generated successfully {"experimental":0,"generated":3,"highPerformance":3,"medium":0,"requested":3,"service":"business-performance-studio","timestamp":"2025-08-19T11:31:25.341Z"}
+info: Step 4: Generating 3 images... {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:25.344Z"}
+info: Starting AI batch image generation {"outputPathBase":"ai_variation_","service":"business-performance-studio","timestamp":"2025-08-19T11:31:25.346Z","variations":3}
+[CreativeEngine] v1.57.0 Revision 9279a875
+[UBQ] Engine has been initialized.
+info: Processing variation 1 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:28.439Z"}
+info: Applying AI modifications to blocks {"layerNames":["_frase3","_comando","_valor01"],"service":"business-performance-studio","timestamp":"2025-08-19T11:31:28.444Z","totalChanges":3}
+info: Processing layer '_frase3' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0.2,"r":1},"service":"business-performance-studio","text/text":"AS OPORTUNIDADES TE ESPERAM","timestamp":"2025-08-19T11:31:28.445Z"}
+info: Successfully applied modifications to layer: _frase3 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:28.455Z"}
+info: Processing layer '_comando' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0.5,"r":1},"service":"business-performance-studio","text/text":"SAIBA MAIS AGORA","timestamp":"2025-08-19T11:31:28.456Z"}
+info: Successfully applied modifications to layer: _comando {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:28.465Z"}
+info: Processing layer '_valor01' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0,"r":1},"service":"business-performance-studio","text/text":"Apenas R$ 330.558*","timestamp":"2025-08-19T11:31:28.466Z"}
+info: Successfully applied modifications to layer: _valor01 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:28.471Z"}
+info: Variation 1 generated successfully {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:29.435Z"}
+info: Processing variation 2 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:30.909Z"}
+info: Applying AI modifications to blocks {"layerNames":["_frase1","_status1","_comando"],"service":"business-performance-studio","timestamp":"2025-08-19T11:31:30.910Z","totalChanges":3}
+info: Processing layer '_frase1' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0.3,"r":1},"service":"business-performance-studio","text/text":"INVISTA NO SEU FUTURO AGORA!","timestamp":"2025-08-19T11:31:30.911Z"}
+info: Successfully applied modifications to layer: _frase1 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:30.921Z"}
+info: Processing layer '_status1' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0,"r":1},"service":"business-performance-studio","text/text":"ÚLTIMAS UNIDADES!","timestamp":"2025-08-19T11:31:30.922Z"}
+info: Successfully applied modifications to layer: _status1 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:30.929Z"}
+info: Processing layer '_comando' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0.5,"r":1},"service":"business-performance-studio","text/text":"GARANTA JÁ O SEU","timestamp":"2025-08-19T11:31:30.930Z"}
+info: Successfully applied modifications to layer: _comando {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:30.939Z"}
+info: Variation 2 generated successfully {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:31.665Z"}
+info: Processing variation 3 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:33.048Z"}
+info: Applying AI modifications to blocks {"layerNames":["_frase2","_apartirde","_valor01"],"service":"business-performance-studio","timestamp":"2025-08-19T11:31:33.048Z","totalChanges":3}
+info: Processing layer '_frase2' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0.4,"r":1},"service":"business-performance-studio","text/text":"NÃO PERCA ESSA CHANCE!","timestamp":"2025-08-19T11:31:33.049Z"}
+info: Successfully applied modifications to layer: _frase2 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:33.061Z"}
+info: Processing layer '_apartirde' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0.5,"r":1},"service":"business-performance-studio","text/text":"INVESTIMENTO A PARTIR DE","timestamp":"2025-08-19T11:31:33.061Z"}
+info: Successfully applied modifications to layer: _apartirde {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:33.067Z"}
+info: Processing layer '_valor01' with modifications: {"fill/color/value":{"a":1,"b":0,"g":0,"r":1},"service":"business-performance-studio","text/text":"APENAS R$ 330.558*","timestamp":"2025-08-19T11:31:33.072Z"}
+info: Successfully applied modifications to layer: _valor01 {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:33.079Z"}
+info: Variation 3 generated successfully {"service":"business-performance-studio","timestamp":"2025-08-19T11:31:33.785Z"}
